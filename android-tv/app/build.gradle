@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.iptv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.example.iptv'
+        minSdk 21
+        targetSdk 34
+        versionCode 22
+        versionName '2.12'
+    }
+
+    // 用 debug 签名出 release 包，方便直接侧载安装（不上架商店）
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

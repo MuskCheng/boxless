@@ -1,0 +1,20 @@
+# /etc/config/udpxy —— OpenWrt 上的组播转 HTTP 服务
+#
+# 作用：把 udp://@239.x.x.x:port 的组播流转成 http://192.168.1.1:4022/udp/239.x.x.x:port
+# 之后任何浏览器 / 手机 / 电视盒子都能直接播，不需要客户端支持 IGMP。
+#
+# 三个坑（都用注释标出，照抄时别删）：
+#   1. bind 要写 IP，不要写 br-lan 这种接口名，两种取值在不同版本表现不一致
+#   2. 只要开了 -v（verbose）就必须给 log_file，否则 udpxy 起不来
+#   3. buffer_size 给小了 4K 会花屏；131072 是实测稳定的值
+
+config udpxy
+	option disabled '0'
+	option respawn '1'                 # 崩溃自动拉起
+	option status '1'
+	option port '4022'
+	option bind '192.168.1.1'          # 只监听内网，别写 0.0.0.0
+	option source 'eth1'               # 能收到组播的物理口（一般是 WAN 口）
+	option log_file '/var/log/udpxy'   # 关键：有 -v 就必须有它
+	option buffer_size '131072'
+	option max_clients '10'            # 按家里同时观看的设备数调

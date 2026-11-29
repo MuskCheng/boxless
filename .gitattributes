@@ -1,0 +1,7 @@
+# 所有文本强制 LF：router/ 与 tools/ 的 shell 脚本要在 OpenWrt 上执行，
+# CRLF 会导致行尾 \r 被当成命令的一部分（ash: bad number / not found）。
+* text=auto eol=lf
+
+# 二进制不换行
+*.png binary
+*.ico binary

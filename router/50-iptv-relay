@@ -1,0 +1,21 @@
+#!/bin/sh
+# /etc/hotplug.d/iface/50-iptv-relay
+#
+# rc.local 只在开机跑一次。PPPoE 重拨（运营商踢线、重启光猫、改配置）之后，
+# eth1 的辅助 IP 和组播路由会掉，表现为「网页能开、点频道不出画」。
+# 这个 hook 在 wan 接口 up 时把两样东西补回去，逻辑与 rc.local 完全一致（幂等）。
+#
+# 安装：
+#   scp 50-iptv-relay root@192.168.1.1:/etc/hotplug.d/iface/
+#   chmod +x /etc/hotplug.d/iface/50-iptv-relay
+
+[ "$ACTION" = "ifup" ] || exit 0
+[ "$INTERFACE" = "wan" ] || exit 0
+
+ip addr show dev eth1 2>/dev/null | grep -q '192.168.1.5/24' \
+	|| ip addr add 192.168.1.5/24 dev eth1 2>/dev/null
+
+ip route show 239.0.0.0/16 dev eth1 2>/dev/null | grep -q . \
+	|| ip route add 239.0.0.0/16 dev eth1 2>/dev/null
+
+exit 0

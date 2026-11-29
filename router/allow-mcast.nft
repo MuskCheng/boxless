@@ -1,0 +1,19 @@
+# 临时调试用：先放行再验证，确认通了以后务必改成 UCI 规则（firewall-rule.uci）
+#
+# 用法：
+#   nft -a list chain inet fw4 input_wan        # 找到 jump reject_from_wan 的 handle
+#   nft insert rule inet fw4 input_wan handle <HANDLE> \
+#       ip daddr 224.0.0.0/4 counter accept comment "IPTV-MCAST-TEST"
+#
+# ImmortalWrt 的 nft 对语法很挑：position 1 / before handle N 都可能报错，
+# 上面这种「按 handle 定位」是最通用的写法。
+#
+# 验证完记得删掉这条临时规则（否则和 UCI 规则重复计数）：
+#   nft -a list chain inet fw4 input_wan | grep IPTV-MCAST-TEST
+#   nft delete rule inet fw4 input_wan handle <HANDLE>
+
+table inet fw4 {
+  chain input_wan {
+    insert rule before 2413 ip daddr 224.0.0.0/4 counter accept comment "IPTV-MCAST-TEST"
+  }
+}

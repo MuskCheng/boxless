@@ -1,0 +1,15 @@
+# /etc/config/firewall 里新增这一段
+#
+# 为什么必须有：组播 UDP 从 WAN 物理口（eth1）进入本机时，会被 fw4 的 input_wan 链
+# 默认 drop 掉。现象是 tcpdump 能看到包，但 udpxy / socket 一个字节都收不到
+# —— 因为 tcpdump 挂在 netfilter 之前，socket 在之后。
+#
+# 用 UCI 写而不是手敲 nft：重启后自动重新生成，不会丢。
+
+config rule
+	option name 'Allow-IPTV-Multicast'
+	option src 'wan'
+	option proto 'udp'
+	option dest_ip '224.0.0.0/4'
+	option family 'ipv4'
+	option target 'ACCEPT'

@@ -1,0 +1,21 @@
+#!/bin/sh
+# /etc/rc.local 追加段 —— 开机给 WAN 物理口补一个辅助 IP 和一条组播路由
+#
+# 为什么需要：
+#   * eth1 上跑的是 PPPoE，pppoe-wan 才是带 IP 的接口，eth1 自己是裸的；
+#     IGMP 加组需要一个源地址，所以补一个同网段的辅助 IP。
+#   * 组播段要走 eth1 出/入，默认路由只认 PPPoE，所以要显式加一条。
+#
+# 两个前提：
+#   1. 只动 IPv4。不要在这段里碰 IPv6 / PPPoE / 默认路由。
+#   2. 全部写成幂等（先查再加），rc.local 可能被重复执行，hotplug 也会调。
+
+# 辅助 IP：把 192.168.1.5 换成你光猫网段里没人用的地址
+ip addr show dev eth1 2>/dev/null | grep -q '192.168.1.5/24' \
+	|| ip addr add 192.168.1.5/24 dev eth1 2>/dev/null
+
+# 组播路由：把 239.0.0.0/16 换成你的运营商组播段（用 ip route 确认后填）
+ip route show 239.0.0.0/16 dev eth1 2>/dev/null | grep -q . \
+	|| ip route add 239.0.0.0/16 dev eth1 2>/dev/null
+
+exit 0

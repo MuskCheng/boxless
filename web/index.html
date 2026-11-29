@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>IPTV 直播</title>
+<style>
+:root{
+  --bg:#05070b; --panel:#0b0e14; --panel2:#151a23; --line:#232a36;
+  --text:#e8eaed; --muted:#939bab; --accent:#4f9cf9; --accent2:#2d7fe0;
+  --fav:#ffc63d; --ok:#34c759; --err:#ff5c5c;
+  /* 与电视端一致的玻璃 / 描边色 */
+  --edge:rgba(255,255,255,.10); --edge2:rgba(255,255,255,.20);
+  --glass:rgba(255,255,255,.055); --glass2:rgba(255,255,255,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(1100px 680px at 84% 0%, rgba(45,127,224,.15), rgba(5,7,11,0) 62%),
+    radial-gradient(900px 620px at 2% 100%, rgba(79,156,249,.09), rgba(5,7,11,0) 60%);
+  background-attachment:fixed;
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:14px; overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.app{display:flex;height:100vh;height:100dvh}
+
+/* 侧边栏 */
+.sidebar{
+  width:340px; min-width:340px; height:100%;
+  background:rgba(9,12,17,.86);
+  -webkit-backdrop-filter:blur(22px) saturate(130%);
+  backdrop-filter:blur(22px) saturate(130%);
+  border-right:1px solid var(--edge);
+  display:flex; flex-direction:column;
+}
+.brand{
+  padding:16px 16px 13px; border-bottom:1px solid var(--edge);
+  display:flex; align-items:center; gap:10px;
+}
+.brand h1{font-size:16.5px;font-weight:600;letter-spacing:.6px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.brand .cnt{
+  margin-left:auto;color:#b6becd;font-size:11.5px;letter-spacing:.3px;
+  padding:3px 9px;border-radius:20px;background:var(--glass);border:1px solid var(--edge);
+}
+
+.searchwrap{padding:12px 14px 8px}
+.search{
+  width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--edge);
+  background:var(--glass); color:var(--text); font-size:13.5px; outline:none;
+  transition:border-color .16s,background .16s,box-shadow .16s;
+}
+.search:focus{
+  border-color:rgba(79,156,249,.55); background:rgba(79,156,249,.07);
+  box-shadow:0 0 0 3px rgba(79,156,249,.13);
+}
+.search::placeholder{color:#6f7887}
+
+.tabs{display:flex;gap:7px;padding:4px 14px 10px}
+.tab{
+  padding:6px 15px; border-radius:16px; cursor:pointer; font-size:12.5px;
+  background:var(--glass); color:#a8b1c0; border:1px solid var(--edge);
+  user-select:none; transition:all .16s;
+}
+.tab:hover{background:var(--glass2);color:var(--text)}
+.tab.active{
+  background:linear-gradient(180deg,#4f9cf9,#2d7fe0); color:#fff;
+  border-color:transparent; box-shadow:0 4px 14px rgba(45,127,224,.34);
+}
+
+.channellist{flex:1;overflow-y:auto;padding:0 8px 16px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
+.channellist::-webkit-scrollbar{width:8px}
+.channellist::-webkit-scrollbar-track{background:transparent}
+.channellist::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:4px;border:2px solid transparent;background-clip:content-box}
+.channellist::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.26);background-clip:content-box}
+.grouptitle{
+  padding:13px 10px 7px; color:#8f99a9; font-size:11.5px;
+  font-weight:600; letter-spacing:1.2px; cursor:pointer; user-select:none;
+  display:flex; align-items:center; gap:7px;
+}
+.grouptitle:hover{color:var(--text)}
+.grouptitle .arrow{font-size:10px;transition:transform .18s;display:inline-block;color:var(--accent)}
+.grouptitle.collapsed .arrow{transform:rotate(-90deg)}
+.grouptitle .cnt{margin-left:auto;font-size:10.5px;color:#6b7484;font-weight:400;letter-spacing:0}
+.grouptitle.fav .star-ic{color:var(--fav);font-size:14px}
+.grouptitle.fav{color:#ffd86b}
+.grouptitle.fav .cnt{color:#a8893d}
+.subtitle{
+  padding:8px 10px 4px 16px; color:#7d8490; font-size:11px; font-weight:600;
+  cursor:pointer; user-select:none; display:flex; align-items:center; gap:6px;
+}
+.subtitle:hover{color:var(--text)}
+.subtitle .arrow{font-size:9px;transition:transform .18s;display:inline-block}
+.subtitle.collapsed .arrow{transform:rotate(-90deg)}
+.subtitle .cnt{margin-left:auto;font-size:10px;color:#4f5560;font-weight:400}
+.grp.collapsed .grp-body{display:none}
+.item{
+  display:flex; align-items:center; gap:10px; padding:8px 10px;
+  border-radius:10px; cursor:pointer; user-select:none;
+  border:1px solid transparent;
+  transition:background .14s,border-color .14s;
+}
+.item:hover{background:var(--glass)}
+.item.active{
+  background:linear-gradient(90deg,rgba(79,156,249,.30),rgba(79,156,249,.10));
+  border-color:rgba(79,156,249,.42); color:#fff;
+  box-shadow:0 4px 16px rgba(45,127,224,.18);
+}
+.item .logo{
+  width:40px;height:27px;flex:0 0 40px;object-fit:contain;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07);
+  border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.item .logo img{width:100%;height:100%;object-fit:contain;display:block}
+.item .logo .txt{font-size:9px;color:#a9b1bf;line-height:1.1;text-align:center;word-break:break-all;padding:1px}
+.item .name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .badge{font-size:10px;padding:1.5px 6px;border-radius:5px;background:rgba(255,198,61,.16);color:var(--fav);border:1px solid rgba(255,198,61,.28)}
+.item .star{color:rgba(255,255,255,.22);font-size:17px;line-height:1;padding:0 2px;transition:color .14s}
+.item .star:hover{color:rgba(255,255,255,.5)}
+.item .star.on{color:var(--fav)}
+.item.active .star{color:#ffe9a8}
+.empty{padding:40px 20px;text-align:center;color:var(--muted);line-height:1.8}
+
+/* 主区 */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:transparent}
+.topbar{
+  height:58px;min-height:58px;display:flex;align-items:center;gap:14px;
+  padding:0 20px;border-bottom:1px solid var(--edge);
+  background:rgba(9,12,17,.55);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+.menu-btn{display:none;background:none;border:none;color:var(--text);font-size:24px;cursor:pointer;padding:4px 8px}
+.now-logo{
+  width:58px;height:40px;flex:0 0 58px;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.07);border:1px solid var(--edge);border-radius:8px;overflow:hidden;
+}
+.now-logo img{width:100%;height:100%;object-fit:contain;display:none}
+.now-logo:empty{display:none}
+.now-logo .txt{font-size:11px;color:#a9b1bf;line-height:1.15;text-align:center;word-break:break-all;padding:2px}
+.now{display:flex;flex-direction:column;min-width:0}
+.now .label{font-size:10.5px;color:#7f8899;letter-spacing:1.2px}
+.now .title{font-size:16.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.status{
+  margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#a8b1c0;
+  padding:5px 12px;border-radius:20px;background:var(--glass);border:1px solid var(--edge);
+}
+.status .led{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.status.live .led{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.status.err .led{background:var(--err)}
+
+.player-wrap{
+  flex:1;display:flex;align-items:center;justify-content:center;padding:16px;min-height:0;position:relative;
+  background:radial-gradient(120% 100% at 50% 46%, rgba(79,156,249,.055), rgba(0,0,0,0) 62%);
+}
+video{
+  width:100%;height:100%;max-height:100%;background:#000;border-radius:12px;object-fit:contain;
+  box-shadow:0 22px 60px rgba(0,0,0,.55);
+  outline:1px solid rgba(255,255,255,.07);
+  position:relative;z-index:1;
+}
+.hint{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:10px;color:var(--muted);pointer-events:none;text-align:center;z-index:3;
+}
+.hint .big{font-size:16px;color:var(--text)}
+.hint .sub{font-size:13px}
+.errbox{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
+  background:rgba(20,22,28,.94);border:1px solid var(--err);border-radius:12px;
+  padding:18px 22px;max-width:80%;display:none;text-align:center;line-height:1.7;
+  box-shadow:0 18px 50px rgba(0,0,0,.55);
+}
+.errbox .t{color:var(--err);font-weight:600;margin-bottom:6px}
+.errbox .d{color:var(--muted);font-size:12px}
+
+.ctrlbar{
+  min-height:56px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:8px 16px;border-top:1px solid var(--edge);
+  background:rgba(9,12,17,.72);
+  -webkit-backdrop-filter:blur(18px) saturate(130%);backdrop-filter:blur(18px) saturate(130%);
+}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  height:34px;padding:0 13px;border-radius:9px;cursor:pointer;font-size:13px;
+  background:var(--glass);border:1px solid var(--edge);color:#dce1ea;flex:0 0 auto;
+  transition:background .15s,border-color .15s,transform .1s;
+}
+.btn:hover{background:var(--glass2);border-color:var(--edge2);color:#fff}
+.btn:active{transform:scale(.97)}
+/* 「完整节目单」：玻璃主按钮 + 三横线键帽图标（和电视端一致） */
+.btn#epgBtn{
+  height:36px;padding:0 16px 0 9px;gap:10px;font-size:13.5px;font-weight:600;color:#fff;
+  background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.075));
+  border:1px solid rgba(255,255,255,.30);border-radius:11px;
+  box-shadow:0 6px 18px rgba(0,0,0,.34);
+}
+.btn#epgBtn:hover{
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12));
+  border-color:rgba(255,255,255,.46);
+}
+.btn#epgBtn::before{
+  content:'';flex:0 0 auto;width:30px;height:26px;border-radius:8px;
+  background:
+    linear-gradient(#fff,#fff) 50% 7px/15px 2px no-repeat,
+    linear-gradient(#fff,#fff) 50% 12px/15px 2px no-repeat,
+    linear-gradient(#fff,#fff) 50% 17px/15px 2px no-repeat,
+    rgba(7,10,16,.55);
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45),0 1px 3px rgba(0,0,0,.32);
+}
+/* 控制栏节目状态：当前 / 下一档（时间段在前） */
+.nowprog{
+  margin-left:auto;flex:1 1 auto;min-width:0;
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;
+}
+.np{
+  position:relative;min-width:0;flex:0 1 auto;
+  display:flex;align-items:center;gap:8px;
+  padding:5px 10px;border-radius:8px;
+}
+/* 时间徽章：等宽数字，前置 */
+.np-tm{
+  flex:0 0 auto;font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:600;
+  letter-spacing:.2px;padding:2px 6px;border-radius:4px;
+  background:rgba(255,255,255,.06);color:#c3cad6;line-height:1.5;
+}
+.np-ti{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:12.5px;line-height:1.4;
+}
+/* —— 当前节目：强调卡片 + 底部进度条 —— */
+.np.cur{
+  background:linear-gradient(180deg,rgba(79,156,249,.17),rgba(79,156,249,.06));
+  border:1px solid rgba(79,156,249,.28);
+  padding:6px 11px 8px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 4px 16px rgba(0,0,0,.16);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.np.cur .np-tm{background:rgba(79,156,249,.26);color:#d8e8ff;font-weight:700}
+.np.cur .np-ti{font-weight:600;color:#fff}
+.np-bar{
+  position:absolute;left:0;right:0;bottom:0;height:2px;
+  background:rgba(255,255,255,.08);border-radius:0 0 8px 8px;overflow:hidden;
+}
+.np-bar i{
+  display:block;height:100%;
+  background:linear-gradient(90deg,var(--accent2),var(--accent));
+  border-radius:0 2px 2px 0;transition:width .8s linear;
+}
+/* —— 下一档：弱化 —— */
+.np.next{
+  flex:0 3 auto;padding:5px 11px;margin-left:2px;border-radius:9px;
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);
+}
+.np.next::before{display:none}
+.np-lb{flex:0 0 auto;font-size:10.5px;letter-spacing:.6px;color:#6f7787}
+.np.next .np-tm{background:rgba(255,255,255,.075);color:#9ba5b5;font-weight:500}
+.np.next .np-ti{color:#b3bac6;font-weight:400;font-size:12px}
+/* 占位 */
+.np.none-box{padding:5px 2px}
+.np.none{font-size:12px;color:#6a707c}
+
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:5}
+/* 抽屉打开时用渐变遮罩，别用整屏压黑 */
+html.list-open .overlay{background:transparent}
+
+/* ===== 浏览器拦自动播放时：点一下开始 ===== */
+.tapstart{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:55;
+  display:none;align-items:center;gap:16px;padding:17px 32px 17px 22px;border-radius:16px;
+  color:#fff;font-size:16.5px;font-weight:600;cursor:pointer;
+  background:rgba(8,10,15,.78);border:1px solid rgba(255,255,255,.18);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  box-shadow:0 18px 50px rgba(0,0,0,.5);
+}
+.tapstart.on{display:flex}
+.tapstart .pl{
+  width:0;height:0;border-left:15px solid #fff;
+  border-top:10px solid transparent;border-bottom:10px solid transparent;
+}
+
+/* ===== 切台过渡：上一帧定格 + 「正在连接」小药丸 =====
+   video 一旦没有数据源，WebView 会画出自己的默认封面（那个被拉成椭圆的大播放键）。
+   切台时先把上一帧抓到 canvas 上盖住、把 video 透明掉，等新流真的出画再收回来。
+   canvas 用 object-fit:contain，竖屏/横屏都和视频同样的比例居中，不会变形。 */
+.zapfreeze{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  display:none;pointer-events:none;z-index:2;background:#000;
+  border-radius:12px;
+}
+html.zap-loading .zapfreeze.has{display:block}
+html.zap-loading #video{opacity:0 !important}
+.zapload{
+  position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);
+  z-index:58;display:none;align-items:center;gap:10px;
+  padding:9px 18px;border-radius:999px;color:#e8eef8;font-size:14px;white-space:nowrap;
+  background:rgba(8,10,15,.74);border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  box-shadow:0 12px 34px rgba(0,0,0,.42);pointer-events:none;
+}
+html.zap-loading .zapload{display:flex}
+html.zap-failed .zapload{display:none}
+.zapload .sp{
+  flex:0 0 auto;width:14px;height:14px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.22);border-top-color:#6fb1ff;
+  animation:zapspin .8s linear infinite;
+}
+.zapload.slow .sp{animation:none;border-top-color:rgba(255,255,255,.22)}
+@keyframes zapspin{to{transform:rotate(360deg)}}
+
+/* ===== 统计信息面板：移动端长按画面 / 网页端右键 / TV 端长按确认键 ===== */
+.tvstats{
+  position:fixed;left:50%;top:8px;transform:translate(-50%,-10px);
+  width:min(420px,calc(100vw - 24px));max-height:66vh;z-index:70;
+  display:flex;flex-direction:column;
+  /* 一张半透明小卡：背后的画面要能透出来，字靠投影撑住可读性 */
+  background:rgba(10,13,19,.56);color:#e9eef7;
+  border:1px solid rgba(255,255,255,.14);border-radius:13px;
+  -webkit-backdrop-filter:blur(28px) saturate(150%);backdrop-filter:blur(28px) saturate(150%);
+  box-shadow:0 14px 38px rgba(0,0,0,.38);
+  opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;
+}
+.tvstats.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.tvstats-hd{position:relative;display:flex;align-items:center;justify-content:center;
+  padding:8px 42px 7px;border-bottom:1px solid rgba(255,255,255,.09)}
+.tvstats-ttl{font-size:12.5px;font-weight:600;letter-spacing:.6px;text-shadow:0 1px 2px rgba(0,0,0,.55)}
+.tvstats-x{position:absolute;right:5px;top:50%;transform:translateY(-50%);
+  width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:8px;background:transparent;color:#c3cddd;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:background .15s,color .15s}
+.tvstats-x:hover{background:rgba(255,255,255,.10);color:#fff}
+.tvstats-x:active{background:rgba(255,255,255,.18)}
+.tvstats-bd{padding:6px 11px 8px;overflow:auto;-webkit-overflow-scrolling:touch}
+.tvstats-row{display:grid;grid-template-columns:70px minmax(0,1fr);gap:7px;align-items:center;
+  padding:1.5px 0;font-size:11.5px;line-height:1.34}
+.tvstats-row .k{text-align:right;color:rgba(178,190,208,.88);white-space:nowrap;
+  font-size:11px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.tvstats-row .v{min-width:0;color:#f0f4fa;display:flex;align-items:center;gap:7px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;
+  word-break:break-all;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.tvstats-row .v .spark{flex:0 0 auto;width:64px;height:17px}
+.tvstats-foot{margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);
+  font-size:9.5px;color:rgba(255,255,255,.42);text-align:center;letter-spacing:.2px}
+@media (orientation:portrait){
+  .tvstats{width:min(400px,calc(100vw - 36px));max-height:62vh}
+  .tvstats-row{grid-template-columns:66px minmax(0,1fr);gap:6px}
+}
+
+/* 抽屉列表的渐变压暗：抽屉范围内压死保证可读，右缘外侧 110px 渐隐到 0（与电视端同款） */
+.m-scrim{
+  position:fixed;left:0;top:0;bottom:0;width:calc(340px + 110px);max-width:100vw;z-index:9;
+  pointer-events:none;opacity:0;transition:opacity .2s ease;
+  background:linear-gradient(to right,
+    rgba(3,5,9,.985) 0,
+    rgba(3,5,9,.985) calc(100% - 110px),
+    rgba(3,5,9,.958) calc(100% - 88px),
+    rgba(3,5,9,.888) calc(100% - 70px),
+    rgba(3,5,9,.750) calc(100% - 53px),
+    rgba(3,5,9,.530) calc(100% - 37px),
+    rgba(3,5,9,.286) calc(100% - 22px),
+    rgba(3,5,9,.092) calc(100% - 9px),
+    rgba(3,5,9,0) 100%);
+}
+html.list-open .m-scrim{opacity:1}
+
+/* ===== 触屏（手机 / 平板 / 装了 App 的移动设备） ===== */
+/* 手势层盖在画面上：点按显隐控制栏、双击暂停、上下滑动调音量 / 亮度 */
+.touchlayer{position:absolute;inset:0;z-index:4;display:none;touch-action:none}
+html.touch .touchlayer{display:block}
+/* 浏览器没有系统亮度接口，用黑色蒙版模拟（App 内改用窗口亮度） */
+#dimOverlay{position:fixed;inset:0;z-index:3;background:#000;opacity:0;pointer-events:none;transition:opacity .1s linear}
+/* 手势数值提示 */
+.gtip{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;
+  min-width:168px;padding:16px 26px 18px;border-radius:14px;display:none;text-align:center;
+  background:rgba(10,12,17,.80);border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  color:#fff;pointer-events:none;box-shadow:0 16px 44px rgba(0,0,0,.5);
+}
+.gtip.on{display:block}
+.gtip .lab{font-size:11.5px;color:#9aa0aa;letter-spacing:2px;margin-bottom:6px}
+.gtip .val{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.gtip .bar{margin-top:11px;height:3px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+.gtip .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .08s linear}
+/* 隐藏控制栏时留下的悬浮入口 */
+#floatMenu{
+  position:fixed;right:14px;top:14px;z-index:12;display:none;align-items:center;justify-content:center;
+  height:34px;padding:0 13px;border-radius:11px;cursor:pointer;
+  background:rgba(12,14,18,.60);border:1px solid rgba(255,255,255,.18);
+  color:#e8eaed;font-size:12.5px;letter-spacing:1px;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+html.touch.ui-hidden #floatMenu{display:flex}
+
+/* 节目表面板 */
+.epg-panel{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;
+  height:70vh;max-height:70vh;
+  background:rgba(10,13,19,.955);
+  -webkit-backdrop-filter:blur(26px) saturate(135%);backdrop-filter:blur(26px) saturate(135%);
+  border-top:1px solid var(--edge);border-radius:18px 18px 0 0;
+  box-shadow:0 -14px 46px rgba(0,0,0,.6);
+  transform:translateY(105%);transition:transform .26s ease;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.epg-panel.show{transform:translateY(0)}
+.epg-head{padding:14px 18px 10px;border-bottom:1px solid var(--edge);flex:0 0 auto}
+.epg-grab{width:40px;height:4px;background:rgba(255,255,255,.18);border-radius:3px;margin:0 auto 12px}
+.epg-titlerow{display:flex;align-items:center;gap:10px}
+.epg-titlerow h2{font-size:16px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.3px}
+.epg-close{
+  background:var(--glass);border:1px solid var(--edge);color:var(--text);
+  width:30px;height:30px;border-radius:9px;cursor:pointer;font-size:18px;line-height:1;flex:0 0 auto;
+  transition:background .15s,border-color .15s;
+}
+.epg-close:hover{background:var(--glass2);border-color:var(--edge2)}
+.epg-days{display:flex;gap:7px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.epg-days::-webkit-scrollbar{display:none}
+.epg-day{
+  padding:6px 15px;border-radius:16px;background:var(--glass);color:#a8b1c0;font-size:12.5px;
+  white-space:nowrap;cursor:pointer;border:1px solid var(--edge);user-select:none;transition:all .16s;
+}
+.epg-day:hover{background:var(--glass2);color:var(--text)}
+.epg-day.active{
+  background:linear-gradient(180deg,#4f9cf9,#2d7fe0);color:#fff;border-color:transparent;
+  box-shadow:0 4px 14px rgba(45,127,224,.32);
+}
+.epg-meta{font-size:11px;color:#78818f;margin-top:9px;letter-spacing:.2px}
+.epg-list{flex:1;overflow-y:auto;padding:8px 12px 20px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
+.epg-list::-webkit-scrollbar{width:8px}
+.epg-list::-webkit-scrollbar-track{background:transparent}
+.epg-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:4px;border:2px solid transparent;background-clip:content-box}
+.epg-row{
+  display:flex;gap:12px;padding:11px 12px;border-radius:10px;position:relative;cursor:default;
+  border:1px solid transparent;transition:background .14s,border-color .14s;
+}
+.epg-row:hover{background:rgba(255,255,255,.035)}
+.epg-row.now{
+  background:linear-gradient(90deg,rgba(79,156,249,.20),rgba(79,156,249,.06));
+  border-color:rgba(79,156,249,.34);
+}
+.epg-row.past{opacity:.48}
+.epg-row .time{width:48px;flex:0 0 48px;font-size:12px;color:#939bab;padding-top:1px;line-height:1.4;font-variant-numeric:tabular-nums}
+.epg-row .time .end{display:block;font-size:10px;color:#646d7c}
+.epg-row .bar{flex:1;min-width:0}
+.epg-row .ttl{font-size:14px;line-height:1.4;word-break:break-all}
+.epg-row.now .ttl{color:#8fc0ff;font-weight:600}
+.epg-row .desc{font-size:11px;color:#8b939f;margin-top:3px;line-height:1.5}
+.epg-row .live-tag{font-size:10px;background:linear-gradient(180deg,#4f9cf9,#2d7fe0);color:#fff;padding:1.5px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}
+.epg-row .prog{height:3px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+.epg-row .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:2px}
+.epg-empty{padding:60px 20px;text-align:center;color:var(--muted);line-height:1.9}
+.epg-empty .big{font-size:15px;color:var(--text);margin-bottom:4px}
+.epg-loading{padding:60px 20px;text-align:center;color:var(--muted)}
+
+/* ===== 换台提示卡：台标 + 频道名 + 时间段 + 节目名（与电视端一致） ===== */
+.playosd{
+  position:absolute;left:26px;bottom:26px;z-index:6;max-width:46vw;
+  display:flex;align-items:center;gap:14px;
+  padding:12px 22px 12px 12px;border-radius:15px;
+  background:rgba(8,10,15,.76);
+  border:1px solid var(--edge);
+  -webkit-backdrop-filter:blur(20px) saturate(130%);backdrop-filter:blur(20px) saturate(130%);
+  box-shadow:0 18px 54px rgba(0,0,0,.55);
+  opacity:0;transform:translateY(10px);pointer-events:none;
+  transition:opacity .18s ease,transform .18s ease;
+}
+.playosd.on{opacity:1;transform:none}
+.playosd .lg{
+  flex:0 0 64px;width:64px;height:46px;border-radius:10px;
+  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.09);
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.playosd .lg img{max-width:56px;max-height:40px;width:auto;height:auto;object-fit:contain;display:none}
+.playosd .lg .t{display:none;font-size:12px;line-height:1.15;color:#dfe5ef;text-align:center;word-break:break-all;padding:2px 3px}
+.playosd .bt{min-width:0;display:flex;flex-direction:column;justify-content:center}
+.playosd .n{display:block;font-size:21px;font-weight:600;letter-spacing:.3px;color:#fff;
+  line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playosd .p{margin-top:7px;display:flex;align-items:center;gap:9px;font-size:13px;color:#cdd5e1;min-width:0}
+.playosd .p .tm{flex:0 0 auto;font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:700;
+  padding:2px 7px;border-radius:5px;background:rgba(79,156,249,.26);color:#d8e8ff}
+.playosd .p .ti{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:820px){
+  .playosd{left:12px;right:12px;bottom:auto;top:calc(70px + env(safe-area-inset-top));max-width:none}
+  .playosd .n{font-size:18px}
+  .playosd .lg{flex:0 0 54px;width:54px;height:40px}
+  .playosd .lg img{max-width:48px;max-height:34px}
+}
+
+@media(max-width:820px){
+  .epg-panel{height:78vh;max-height:78vh}
+  .epg-head{padding:12px 14px 8px}
+  .epg-row{padding:10px 6px}
+}
+
+/* 全屏模式：整页全屏就是播放器全屏，频道列表 / 底部条 / 节目单都要能照常用，
+   所以只藏过渡性的提示条，不能再像早期那样把所有 UI 一律 display:none */
+:fullscreen,:-webkit-full-screen{background:#000 !important}
+:fullscreen .hint, :-webkit-full-screen .hint{display:none !important}
+:fullscreen .main, :fullscreen .app{width:100% !important;height:100% !important;background:#000 !important}
+:fullscreen .player-wrap{padding:0 !important;background:#000 !important}
+:fullscreen video,:-webkit-full-screen video{width:100vw !important;height:100vh !important;max-height:none !important;border-radius:0;background:#000;object-fit:contain}
+:-webkit-full-screen .player-wrap{padding:0 !important;background:#000 !important}
+
+@media(max-width:820px){
+  .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:10;transform:translateX(-100%);transition:transform .25s;box-shadow:4px 0 20px rgba(0,0,0,.4)}
+  .sidebar.open{transform:translateX(0)}
+  .overlay.show{display:block}
+  .menu-btn{display:block}
+  .player-wrap{padding:0}
+  video{border-radius:0}
+  .brand h1{font-size:16px}
+  .ctrlbar{padding:6px 8px;gap:5px}
+  .btn{padding:6px 8px;font-size:11.5px;border-radius:6px}
+  .nowprog{
+    flex:1 1 100%;margin-left:0;margin-top:3px;padding-top:7px;border-top:1px solid var(--line);
+    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;
+  }
+  .np{padding:4px 9px;gap:7px}
+  .np.cur{padding-bottom:6px}
+  .np.next{padding:4px 9px;margin-left:0;background:rgba(255,255,255,.028);border:1px solid var(--line);border-radius:8px}
+  .np.next::before{display:none}
+  .np-tm{font-size:11px;padding:1px 5px}
+  .np-ti{font-size:12px}
+  .np-lb{font-size:10px}
+}
+
+/* ===== 触屏布局：画面铺满整屏，控制层半透明浮在上面 ===== */
+html.touch,html.touch body{background:#000;overflow:hidden}
+html.touch .app{display:block;height:100vh;height:100dvh}
+html.touch .main{position:fixed;left:0;top:0;right:0;bottom:0;display:block;background:transparent}
+html.touch .player-wrap{position:absolute;left:0;top:0;right:0;bottom:0;padding:0;min-height:0}
+html.touch video{width:100%;height:100%;max-height:none;border-radius:0;background:transparent}
+html.touch .topbar{
+  position:absolute;left:0;right:0;top:0;z-index:8;height:auto;min-height:0;border-bottom:0;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 30px;
+  background:linear-gradient(to bottom,rgba(0,0,0,.70),rgba(0,0,0,.32) 58%,rgba(0,0,0,0));
+  transition:transform .24s ease,opacity .24s ease;
+}
+html.touch .ctrlbar{
+  position:absolute;left:0;right:0;bottom:0;z-index:8;border-top:0;
+  padding:30px 10px calc(9px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,rgba(0,0,0,.88),rgba(0,0,0,.46) 55%,rgba(0,0,0,0));
+  transition:transform .24s ease,opacity .24s ease;
+}
+html.touch .now-logo{background:rgba(255,255,255,.10)}
+html.touch .nowprog{border-top-color:rgba(255,255,255,.10)}
+html.touch .np.next{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.10)}
+html.touch.ui-hidden .topbar{transform:translateY(-101%);opacity:0;pointer-events:none}
+html.touch.ui-hidden .ctrlbar{transform:translateY(101%);opacity:0;pointer-events:none}
+/* 侧栏在触屏设备上一律用抽屉，宽屏平板也一致 */
+html.touch .sidebar{
+  position:fixed;left:0;top:0;bottom:0;z-index:10;height:100%;
+  transform:translateX(-100%);transition:transform .25s;box-shadow:4px 0 20px rgba(0,0,0,.45);
+}
+html.touch .sidebar.open{transform:translateX(0)}
+html.touch .overlay.show{display:block}
+html.touch .menu-btn{display:block}
+html.touch .epg-panel{height:78vh;max-height:78vh}
+
+/* ===== 竖屏：手机 / 平板立着拿 ===== */
+@media (orientation:portrait){
+  /* 抽屉留一条画面，好点空白收起 */
+  html.touch .sidebar{width:min(84vw,420px);min-width:0}
+  /* 遮罩跟着抽屉宽度走，一直铺到右边缘 */
+  .m-scrim{width:100vw;max-width:100vw}
+  html.touch .epg-panel{height:86vh;max-height:86vh}
+  html.touch .epg-head{padding:12px 14px 8px}
+  /* 竖屏底部只有一条窄带：按钮均分一行，不折行不溢出 */
+  html.touch .ctrlbar{flex-wrap:nowrap;gap:8px;padding:26px 10px calc(10px + env(safe-area-inset-bottom))}
+  html.touch .btn{flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap}
+  html.touch .nowprog{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="overlay" id="overlay"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>IPTV 直播</h1>
+      <span class="cnt" id="cnt">--</span>
+    </div>
+    <div class="searchwrap">
+      <input class="search" id="search" placeholder="搜索频道名称…" autocomplete="off">
+    </div>
+    <div class="tabs">
+      <div class="tab active" data-tab="all">全部频道</div>
+      <div class="tab" data-tab="fav">我的收藏</div>
+    </div>
+    <div class="channellist" id="list"></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <button class="menu-btn" id="menuBtn">☰</button>
+      <div class="now-logo" id="nowLogo"></div>
+      <div class="now">
+        <span class="label">正在播放</span>
+        <span class="title" id="nowTitle">请选择一个频道</span>
+      </div>
+      <div class="status" id="status"><span class="led"></span><span id="statusText">未播放</span></div>
+    </div>
+    <div class="player-wrap">
+      <video id="video" autoplay controls playsinline
+             poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+      <canvas class="zapfreeze" id="zapFreeze"></canvas>
+      <div class="zapload" id="zapLoad"><span class="sp"></span><span id="zapLoadText">正在连接…</span></div>
+      <div class="hint" id="hint">
+        <div class="big">IPTV 直播</div>
+        <div class="sub">从频道列表中选择一个频道开始观看</div>
+      </div>
+      <div class="errbox" id="errbox">
+        <div class="t" id="errTitle">播放出错</div>
+        <div class="d" id="errDetail"></div>
+      </div>
+      <div class="playosd" id="playOsd"></div>
+    </div>
+    <div class="ctrlbar">
+      <button class="btn" id="prevBtn">◀ 上一个</button>
+      <button class="btn" id="nextBtn">下一个 ▶</button>
+      <button class="btn" id="favBtn">☆ 收藏</button>
+      <button class="btn" id="fullBtn">全屏</button>
+      <button class="btn" id="epgBtn">完整节目单</button>
+      <div class="nowprog" id="nowProg"></div>
+    </div>
+  </main>
+
+  <div class="epg-panel" id="epgPanel">
+    <div class="epg-head">
+      <div class="epg-grab"></div>
+      <div class="epg-titlerow">
+        <h2 id="epgTitle">节目表</h2>
+        <button class="epg-close" id="epgClose">×</button>
+      </div>
+      <div class="epg-days" id="epgDays"></div>
+      <div class="epg-meta" id="epgMeta"></div>
+    </div>
+    <div class="epg-list" id="epgList"><div class="epg-loading">加载节目单…</div></div>
+  </div>
+</div>
+
+<script src="/mpegts.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  var video = document.getElementById('video');
+  var listEl = document.getElementById('list');
+  var searchEl = document.getElementById('search');
+  var nowTitle = document.getElementById('nowTitle');
+  var hint = document.getElementById('hint');
+  var errbox = document.getElementById('errbox');
+  var errDetail = document.getElementById('errDetail');
+  var statusEl = document.getElementById('status');
+  var statusText = document.getElementById('statusText');
+  var favBtn = document.getElementById('favBtn');
+  var nowProgEl = document.getElementById('nowProg');
+
+  /* ===== 切台过渡：把上一帧定格住，等新流真的出画再交还画面 =====
+     video 一旦没有数据源，WebView 会画出自己的默认封面（被拉成椭圆的大播放键，
+     竖屏尤其难看）。所以切台时先把上一帧抓到 canvas 上盖住、把 video 透明掉，
+     新流 onplaying 之后再把画面收回去。canvas 用 object-fit:contain，
+     竖屏/横屏都跟视频同比例居中，转屏也不会变形。 */
+  var zapFreeze = document.getElementById('zapFreeze');
+  var zapLoadEl = document.getElementById('zapLoad');
+  var zapLoadText = document.getElementById('zapLoadText');
+  var zapHasFrame = false, zapTimer = 0, zapSlowTimer = 0;
+
+  function freezePrevFrame(ch){
+    var d = document.documentElement;
+    zapHasFrame = false;
+    // 上一台是原生硬解时画面在 SurfaceView 上，JS 抓不到，交给原生自己黑一下
+    if(video && !nativeMode && video.readyState >= 2 && video.videoWidth > 0){
+      try{
+        if(zapFreeze.width !== video.videoWidth || zapFreeze.height !== video.videoHeight){
+          zapFreeze.width = video.videoWidth;
+          zapFreeze.height = video.videoHeight;
+        }
+        zapFreeze.getContext('2d').drawImage(video, 0, 0, zapFreeze.width, zapFreeze.height);
+        zapHasFrame = true;
+      }catch(e){ zapHasFrame = false; }
+    }
+    if(zapFreeze.classList) zapFreeze.classList.toggle('has', zapHasFrame);
+    if(zapLoadEl) zapLoadEl.classList.remove('slow');
+    d.classList.remove('zap-failed');
+    d.classList.add('zap-loading');
+    if(zapLoadText) zapLoadText.textContent = '正在连接' + (ch && ch.name ? ' ' + ch.name : '') + '…';
+    clearTimeout(zapTimer); clearTimeout(zapSlowTimer);
+    zapSlowTimer = setTimeout(function(){
+      if(!d.classList.contains('zap-loading') || d.classList.contains('zap-failed')) return;
+      if(zapLoadText) zapLoadText.textContent = '网络有点慢，仍在加载…';
+    }, 4500);
+    // 兜底 8 秒：只是把话说清楚，**不**把 video 露出来（露出来就是那个大播放键）
+    zapTimer = setTimeout(function(){
+      if(!d.classList.contains('zap-loading') || d.classList.contains('zap-failed')) return;
+      if(zapLoadText) zapLoadText.textContent = '还是没出画，可以换个频道试试';
+      if(zapLoadEl) zapLoadEl.classList.add('slow');
+    }, 8000);
+  }
+
+  // 新流出画：撤掉定格帧和提示
+  function endZap(){
+    var d = document.documentElement;
+    clearTimeout(zapTimer); clearTimeout(zapSlowTimer);
+    d.classList.remove('zap-loading');
+    d.classList.remove('zap-failed');
+    if(zapLoadEl) zapLoadEl.classList.remove('slow');
+  }
+
+  // 播放出错：保留定格帧当错误框的背景，只把转圈收掉
+  function zapFailed(){
+    clearTimeout(zapTimer); clearTimeout(zapSlowTimer);
+    document.documentElement.classList.add('zap-failed');
+  }
+  window.tvZapEnd = endZap;   // 原生侧出画时也能回调（旧版 App 没有也不影响）
+
+  /* ===== 统计信息（长按画面 / 右键 / 长按确认键呼出） =====
+     数据都是现成的：mpegts.js 的 MEDIA_INFO（分辨率/帧率/编码）与 STATISTICS_INFO
+     （接收速度/解码帧/丢帧），加上 video.buffered 与 getVideoPlaybackQuality()。
+     Mime Type 靠拦 MediaSource.addSourceBuffer 抓——mpegts 建 SourceBuffer 时传进来的
+     就是真实 codecs 串（如 avc1.64001f），比猜准确。 */
+  var mimeSeen = '';
+  (function patchMSE(){
+    try{
+      if(window.MediaSource && MediaSource.prototype.addSourceBuffer){
+        var _add = MediaSource.prototype.addSourceBuffer;
+        MediaSource.prototype.addSourceBuffer = function(t){
+          try{ if(t && String(t).indexOf('video/') === 0) mimeSeen = String(t); }catch(e){}
+          return _add.apply(this, arguments);
+        };
+      }
+    }catch(e){}
+  })();
+
+  var statsEl = null, statsOn = false, statsTimer = 0, statsHist = [];
+  var miInfo = null, miStat = null;
+
+  function ensureStats(){
+    if(statsEl) return statsEl;
+    statsEl = document.createElement('div');
+    statsEl.className = 'tvstats';
+    statsEl.id = 'tvStats';
+    statsEl.innerHTML =
+      '<div class="tvstats-hd"><span class="tvstats-ttl">统计信息</span>' +
+        '<button class="tvstats-x" id="tvStatsX" aria-label="关闭">' +
+          '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
+            '<path d="M5.5 5.5 L18.5 18.5 M18.5 5.5 L5.5 18.5" fill="none" stroke="currentColor" ' +
+            'stroke-width="2.2" stroke-linecap="round"/></svg>' +
+        '</button></div>' +
+      '<div class="tvstats-bd" id="tvStatsBody"></div>' +
+      '<div class="tvstats-foot" id="tvStatsFoot"></div>';
+    document.body.appendChild(statsEl);
+    statsEl.querySelector('.tvstats-x').addEventListener('click', function(e){
+      e.stopPropagation();
+      closeStats();
+    });
+    return statsEl;
+  }
+
+  function codecName(c){
+    var s = String(c || '').toLowerCase();
+    if(!s) return '—';
+    if(s.indexOf('avc') >= 0 || s.indexOf('h264') >= 0) return 'H.264';
+    if(s.indexOf('hevc') >= 0 || s.indexOf('hvc') >= 0) return 'H.265';
+    if(s.indexOf('mp4a') >= 0 || s.indexOf('aac') >= 0) return 'AAC';
+    if(s.indexOf('mp3') >= 0) return 'MP3';
+    if(s.indexOf('ac-3') >= 0 || s.indexOf('ac3') >= 0) return 'AC-3';
+    return String(c).toUpperCase();
+  }
+
+  // 组播前缀：桌面版由注入脚本给出（设置里的 udpxy 地址），网页/安卓版沿用原来的 hostname 推导
+  function udpxyPrefix(){
+    return window.__WB_UDPXY || ('http://' + location.hostname + ':4022');
+  }
+
+  function absSrc(u){
+    if(!u) return '—';
+    var full = u.indexOf('http') === 0 ? u : (udpxyPrefix() + u);
+    return full.replace(/^https?:\/\//, '');   // 去掉协议头，窄卡里才放得下一行
+  }
+
+  function sparkSvg(){
+    var n = statsHist.length;
+    if(n < 2) return '<svg class="spark" viewBox="0 0 96 22"></svg>';
+    var max = 0, i;
+    for(i = 0; i < n; i++) if(statsHist[i] > max) max = statsHist[i];
+    if(max <= 0) max = 1;
+    var pts = [];
+    for(i = 0; i < n; i++){
+      var x = 1 + (i / (n - 1)) * 94;
+      var y = 21 - Math.min(1, statsHist[i] / max) * 19;
+      pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+    }
+    return '<svg class="spark" viewBox="0 0 96 22">' +
+      '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#6fb1ff" stroke-width="1.6" ' +
+      'stroke-linejoin="round" stroke-linecap="round" opacity=".92"/></svg>';
+  }
+
+  function statsRows(){
+    var rows = [], nat = !!nativeMode;
+    var w = video.videoWidth || (miInfo && miInfo.width) || 0;
+    var h = video.videoHeight || (miInfo && miInfo.height) || 0;
+    var buf = 0, segs = 0;
+    try{
+      var b = video.buffered;
+      segs = b ? b.length : 0;
+      if(segs) buf = Math.max(0, b.end(segs - 1) - video.currentTime);
+    }catch(e){}
+    var kb = (miStat && typeof miStat.speed === 'number') ? Math.round(miStat.speed * 8) : null;
+
+    /* 桌面版（VLC 解码）：画面不在 <video> 里，宽高/码率/丢帧网页侧一概读不到，
+       全部由 Python 侧定时推到 window.__wbVlcStats。有它就用它，别显示一排「—」。 */
+    var ns = window.__wbVlcStats || null;
+    if(ns){
+      var mm = Math.max(0, Math.round((ns.time || 0) / 1000));
+      rows.push(['播放器', ns.hw ? '原生硬解 · VLC D3D11VA' : '原生软解 · VLC']);
+      rows.push(['状态', esc(ns.state || '—')]);
+      rows.push(['画面', ns.size ? (ns.size + (ns.fps ? ' · ' + ns.fps + ' fps' : '')) : '—']);
+      rows.push(['码率', ns.kbps ? (ns.kbps.toLocaleString('en-US') + ' Kbps') : '—', 'spark']);
+      rows.push(['丢帧', (ns.lost || 0) + ' / ' + (ns.decoded || 0) + ' 帧' +
+        (ns.lost ? '（' + (ns.lost * 100 / Math.max(1, ns.decoded)).toFixed(2) + '%）' : '')]);
+      rows.push(['已播', Math.floor(mm / 60) + ':' + ('0' + (mm % 60)).slice(-2)]);
+      rows.push(['缓存', ns.cache ? (ns.cache + ' ms') : '—']);
+      rows.push(['源地址', esc(ns.url ? String(ns.url).replace(/^https?:\/\//, '')
+        : absSrc(current && current.url))]);
+      return rows;
+    }
+
+    var fps = (miInfo && miInfo.fps) ? (Number(miInfo.fps).toFixed(3) + ' fps') : '';
+    var vc = codecName(miInfo && miInfo.videoCodec), ac = codecName(miInfo && miInfo.audioCodec);
+    var q = null;
+    try{ q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null; }catch(e){}
+    var dropped = q ? q.droppedVideoFrames : (miStat && miStat.droppedFrames);
+    var total = q ? q.totalVideoFrames : (miStat && miStat.decodedFrames);
+
+    /* 一行说一件事：同类信息并进同一个值里，面板才不至于拉成一长条 */
+    rows.push(['播放器', nat ? '原生硬解 · MediaPlayer' : 'MSE · mpegts.js']);
+    rows.push(['Mime', esc(mimeSeen || (miInfo && miInfo.mimeType) || '—')]);
+    rows.push(['画面', w ? (w + ' × ' + h + (fps ? ' · ' + fps : '')) : '—']);
+    rows.push(['编码', (vc === '—' && ac === '—') ? '—' : (vc + ' / ' + ac)]);
+    rows.push(['码率', kb == null ? '—' : (kb.toLocaleString('en-US') + ' Kbps'), 'spark']);
+    rows.push(['缓冲', segs ? (buf.toFixed(1) + ' s · ' + segs + ' 段') : '—']);
+    if(total != null && total !== undefined) rows.push(['丢帧', dropped + ' / ' + total + ' 帧']);
+    rows.push(['源地址', esc(absSrc(current && current.url))]);
+    return rows;
+  }
+
+  function renderStats(){
+    if(!statsOn) return;
+    var el = ensureStats();
+    var body = el.querySelector('.tvstats-bd');
+    var rows = statsRows(), h = '';
+    for(var i = 0; i < rows.length; i++){
+      h += '<div class="tvstats-row"><span class="k">' + rows[i][0] + '</span><span class="v">' +
+        rows[i][1] + (rows[i][2] === 'spark' ? sparkSvg() : '') + '</span></div>';
+    }
+    body.innerHTML = h;
+    var foot = el.querySelector('.tvstats-foot');
+    if(foot) foot.textContent = window.__wbVlcStats
+      ? 'VLC 原生解码 · 0.5s 刷新'
+      : (nativeMode ? '原生解码 · 码率/帧率网页侧读不到' : '长按画面 / 右键切换 · 0.5s 刷新');
+  }
+
+  function tickStats(){
+    var ns = window.__wbVlcStats;
+    var kb = ns ? (ns.kbps || 0)
+      : ((miStat && typeof miStat.speed === 'number') ? Math.max(0, Math.round(miStat.speed * 8)) : 0);
+    statsHist.push(kb);
+    if(statsHist.length > 40) statsHist.shift();
+    renderStats();
+  }
+
+  function openStats(){
+    ensureStats();
+    statsOn = true;
+    statsEl.classList.add('on');
+    renderStats();
+    clearInterval(statsTimer);
+    statsTimer = setInterval(tickStats, 500);
+  }
+  function closeStats(){
+    statsOn = false;
+    if(statsEl) statsEl.classList.remove('on');
+    clearInterval(statsTimer);
+    statsTimer = 0;
+  }
+  function toggleStats(){ if(statsOn) closeStats(); else openStats(); }
+
+  // tvnav（长按 / 右键 / 长按确认键）与原生层都走这几个口子
+  window.tvStats = { open: openStats, close: closeStats, toggle: toggleStats, isOpen: function(){ return statsOn; } };
+  window.tvStatsToggle = toggleStats;
+
+  // 网页端：右键画面呼出 / 关闭（触屏的长按由 tvnav 处理，这里只挡掉系统菜单）
+  // 注意不能只认 .player-wrap：「点击开始播放」这类浮层挂在 body 上，也在画面区域里
+  document.addEventListener('contextmenu', function(e){
+    var t = e.target;
+    if(!t || !t.closest) return;
+    if(t.closest('.sidebar') || t.closest('.ctrlbar') || t.closest('.epg-panel')) return;   // 这些地方照旧
+    e.preventDefault();
+    if(t.closest('.tvstats')) return;      // 面板自己的空白处不处理
+    var coarse = navigator.maxTouchPoints > 0 && window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+    if(!coarse) toggleStats();
+  });
+
+  var channels = [];
+  var current = null;
+  var player = null;
+  var tab = 'all';
+  var keyword = '';
+  var FAV_KEY = 'iptv_favorites';
+
+  function getFavs(){
+    try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); }
+    catch(e){ return []; }
+  }
+  /* 存储写失败绝不能中断调用方：桌面版页面跑在 data: URL 下，localStorage
+     会抛 SecurityError；早先这里没兜住，导致点分组标题/收藏时异常冒出去，
+     后面的 renderList() 不执行 —— 表现就是「点了没有任何反应」。 */
+  function saveFavs(f){ try { localStorage.setItem(FAV_KEY, JSON.stringify(f)); } catch(e){} }
+  function isFav(name){ return getFavs().indexOf(name) >= 0; }
+  function toggleFav(name){
+    var f = getFavs();
+    var i = f.indexOf(name);
+    if(i >= 0) f.splice(i,1); else f.push(name);
+    saveFavs(f);
+    renderList();
+    updateFavBtn();
+  }
+  function updateFavBtn(){
+    if(!current) { favBtn.textContent = '☆ 收藏'; return; }
+    favBtn.textContent = isFav(current.name) ? '★ 已收藏' : '☆ 收藏';
+  }
+
+  function destroyPlayer(){
+    if(player){
+      try { player.pause(); } catch(e){}
+      try { player.unload(); } catch(e){}
+      try { player.detachMediaElement(); } catch(e){}
+      try { player.destroy(); } catch(e){}
+      player = null;
+    }
+    // mpegts.js 出错会在 <video> 上留下 MediaError（video.error != null）。
+    // 不复位的话，下次换台新建 SourceBuffer execute appendBuffer 会抛
+    // "The HTMLMediaElement.error attribute is not null"，导致换台全失败。
+    // load() 会把 media.error 清成 null，并释放旧 MediaSource 状态。
+    if(video && video.error){
+      try { video.removeAttribute('src'); } catch(e){}
+      try { video.load(); } catch(e){}
+    }
+  }
+
+  // —— 原生播放（电视端专供）——
+  // 盒子的 WebView 内核不支持 H.265，4K 频道转交 App 底层的原生解码器出画。
+  // 此时 WebView 背景透明，界面照常叠在视频上，遥控器操作完全一致。
+  var nativeMode = false;
+
+  function playNative(ch){
+    var u = ch.url;
+    if(u.indexOf('http') !== 0){
+      u = udpxyPrefix() + u;
+    }
+    destroyPlayer();
+    nativeMode = true;
+    window.__tvNativeMode = true;
+    try { video.pause(); } catch(e){}
+    video.style.display = 'none';
+    errbox.style.display = 'none';
+    hint.style.display = 'none';
+    miInfo = null; miStat = null;
+    document.documentElement.classList.add('tv-native');
+    setStatus('live', '4K 硬解');
+    try { window.TVNative.playNative(u); } catch(e){}
+    // 原生画面在 SurfaceView 上、盖在 WebView 下面：定格帧留着会挡住它，先撤掉
+    endZap();
+  }
+
+  function stopNativePlay(){
+    if(!nativeMode) return;
+    nativeMode = false;
+    window.__tvNativeMode = false;
+    try { window.TVNative.stopNative(); } catch(e){}
+    video.style.display = '';
+    document.documentElement.classList.remove('tv-native');
+  }
+
+  // 原生解码器也失败时（极少见）回落到提示
+  window.tvNativeFailed = function(what){
+    if(!nativeMode) return;
+    nativeMode = false;
+    window.__tvNativeMode = false;
+    video.style.display = '';
+    document.documentElement.classList.remove('tv-native');
+    showError('4K 播放失败', '电视硬解打不开这个频道（错误码 ' + what + '）。请换台试试。');
+    setStatus('err', '播放错误');
+  };
+
+  function setStatus(state, text){
+    statusEl.className = 'status' + (state ? ' ' + state : '');
+    statusText.textContent = text;
+  }
+
+  /* 浏览器可能拦自动播放（首次访问、无声音策略）：两秒还没出声就给个点击提示 */
+  var tapEl = null, tapTimer = 0;
+  function armTapStart(){
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(function(){
+      if(document.documentElement.classList.contains('tv-native')) return;   // 4K 走原生解码，video 本来就是停的
+      if(!video.paused) return;
+      if(!tapEl){
+        tapEl = document.createElement('div');
+        tapEl.className = 'tapstart';
+        tapEl.innerHTML = '<span class="pl"></span><span>点击开始播放</span>';
+        document.body.appendChild(tapEl);
+        tapEl.addEventListener('click', function(e){
+          e.stopPropagation();
+          tapEl.classList.remove('on');
+          try{ video.play(); }catch(err){}
+        });
+      }
+      tapEl.classList.add('on');
+    }, 2000);
+  }
+  video.addEventListener('playing', function(){ if(tapEl) tapEl.classList.remove('on'); endZap(); });
+  /* 自动播放被拦时不会派发 playing，但这时候已经有第一帧了：只要还是暂停的，
+     就把定格帧收掉，让人直接看到画面（后面 user 一点就正常播） */
+  video.addEventListener('loadeddata', function(){
+    if(!document.documentElement.classList.contains('zap-loading')) return;
+    if(video.readyState < 2 || !video.videoWidth) return;
+    setTimeout(function(){
+      if(video.paused && document.documentElement.classList.contains('zap-loading')) endZap();
+    }, 150);
+  });
+
+  function play(ch){
+    if(!ch) return;
+    current = ch;
+    // 记住上次看的台：下次打开（网页端 / App）直接从这里续播
+    try { localStorage.setItem('tv_last', ch.name); } catch(e){}
+    // 先把上一台的最后一帧定格住，避免中间露出 WebView 的默认封面
+    freezePrevFrame(ch);
+    miInfo = null; miStat = null; statsHist = []; mimeSeen = '';
+    destroyPlayer();
+    stopNativePlay();
+    hint.style.display = 'none';
+    errbox.style.display = 'none';
+    nowTitle.textContent = ch.name;
+    showNowLogo(ch.logo, ch.name);
+    setStatus('', '连接中…');
+    updateFavBtn();
+    if(typeof updateNowProg === 'function') updateNowProg();
+    if(typeof showPlayOsd === 'function') showPlayOsd(ch);
+    if(typeof epgOpen !== 'undefined' && epgOpen) renderEpg();
+    highlightActive();
+    try { video.play().catch(function(){}); } catch(e){}
+
+    if(!window.mpegts || !mpegts.getFeatureList().mseLivePlayback){
+      showError('浏览器不支持 MSE 直播播放', '请使用最新版 Chrome / Edge / Firefox，或安卓 Chrome / iOS Safari 17.1+。');
+      zapFailed();
+      return;
+    }
+    try{
+      player = mpegts.createPlayer({
+        type: 'mpegts',
+        url: ch.url,
+        isLive: true
+      }, {
+        enableWorker: false,
+        lazyLoad: false
+      });
+      player.on(mpegts.Events.ERROR, function(errType, errDetail, errMsg){
+        var d = (typeof errDetail === 'string') ? errDetail : '';
+        var m = (errMsg && errMsg.msg) ? errMsg.msg : '';
+        var full = [errType, d, m].filter(Boolean).join(' / ');
+        var isHevc = full.indexOf('hvc') >= 0 || full.indexOf('265') >= 0 || full.indexOf('unsupported') >= 0;
+
+        // 电视端：WebView 的 MSE 解不了 H.265，交给 App 的原生解码器（盒子硬解）
+        if (isHevc && window.TVNative) {
+          playNative(ch);
+          return;
+        }
+
+        var hint = '请换一个频道重试。';
+        if (isHevc) {
+          hint = '该频道为 H.265/4K 编码，当前浏览器无法解码。请改用支持 H.265 的浏览器（如 Edge 或装了 HEVC 扩展的 Chrome），或选择其他 H.264 频道。';
+        }
+        showError('播放错误', hint + '（' + full + '）');
+        setStatus('err', '播放错误');
+        zapFailed();
+      });
+      // 统计面板的数据源：分辨率/帧率/编码 + 实时接收速度
+      player.on(mpegts.Events.MEDIA_INFO, function(info){
+        miInfo = info;
+        if(statsOn) renderStats();
+      });
+      player.on(mpegts.Events.STATISTICS_INFO, function(st){
+        miStat = st;
+      });
+      player.attachMediaElement(video);
+      player.load();
+      video.play().catch(function(){});
+      setStatus('live', '播放中');
+    } catch(e){
+      showError('初始化播放器失败', String(e));
+      setStatus('err', '播放错误');
+      zapFailed();
+    }
+    armTapStart();
+  }
+
+  // ===== 换台提示卡：台标 + 频道名 + 时间段 + 节目名（与电视端同款） =====
+  var playOsdEl = document.getElementById('playOsd');
+  var playOsdTimer = 0;
+  function osdShort(name){
+    var s = String(name || '');
+    var m = s.match(/^(CCTV|CGTN|CETV|CHC)-?(\d+)/i);
+    if(m) return m[1].toUpperCase() + m[2];
+    return s.length > 4 ? s.slice(0, 4) : s;
+  }
+  function fillPlayOsd(){
+    if(!playOsdEl) return;
+    var row = playOsdEl.querySelector('.p');
+    if(!row || row.style.display === 'flex') return;
+    var cur = document.querySelector('#nowProg .np.cur');
+    if(!cur) return;
+    var tm = cur.querySelector('.np-tm');
+    var ti = cur.querySelector('.np-ti');
+    if(!tm || !ti) return;
+    row.querySelector('.tm').textContent = tm.textContent;
+    row.querySelector('.ti').textContent = ti.textContent;
+    row.style.display = 'flex';
+  }
+  function showPlayOsd(ch){
+    if(!playOsdEl || !ch) return;
+    var src = ch.logo ? '/logo/' + encodeURIComponent(ch.logo) + '.png' : '';
+    playOsdEl.innerHTML =
+      '<span class="lg">' + (src ? '<img alt="">' : '') +
+        '<span class="t"' + (src ? '' : ' style="display:block"') + '>' + esc(osdShort(ch.name)) + '</span></span>' +
+      '<span class="bt"><span class="n">' + esc(ch.name) + '</span>' +
+        '<span class="p" style="display:none"><span class="tm"></span><span class="ti"></span></span></span>';
+    var img = playOsdEl.querySelector('.lg img');
+    var txt = playOsdEl.querySelector('.lg .t');
+    if(img){
+      img.onload = function(){ img.style.display = 'block'; if(txt) txt.style.display = 'none'; };
+      img.onerror = function(){
+        img.style.display = 'none';
+        if(txt){ txt.style.display = 'block'; txt.textContent = osdShort(ch.name); }
+      };
+      img.src = src;
+    }
+    playOsdEl.classList.add('on');
+    clearTimeout(playOsdTimer);
+    playOsdTimer = setTimeout(function(){ playOsdEl.classList.remove('on'); }, 3600);
+    // 节目信息是异步拿到的，稍后补两次
+    setTimeout(fillPlayOsd, 320);
+    setTimeout(fillPlayOsd, 1400);
+  }
+
+  function showError(title, detail){
+    errDetail.textContent = detail || '';
+    document.getElementById('errTitle').textContent = title;
+    errbox.style.display = 'block';
+  }
+
+  function highlightActive(){
+    var items = listEl.querySelectorAll('.item');
+    for(var i=0;i<items.length;i++){
+      items[i].classList.toggle('active', current && items[i].getAttribute('data-name') === current.name);
+    }
+  }
+
+  function buildGroupOrder(){
+    var order = ['央视','卫视','超高清','地方','专题影视'];
+    var present = {};
+    channels.forEach(function(c){ present[c.group] = 1; });
+    var result = order.filter(function(g){ return present[g]; });
+    Object.keys(present).forEach(function(g){ if(result.indexOf(g) < 0) result.push(g); });
+    return result;
+  }
+
+  var COLLAPSE_KEY = 'iptv_collapsed';
+  function getCollapsed(){
+    try { return JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}'); }
+    catch(e){ return {}; }
+  }
+  function saveCollapsed(o){ try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(o)); } catch(e){} }
+
+  function itemHtml(c, favs){
+    var fav = favs.indexOf(c.name) >= 0;
+    var badge = c.name.indexOf('4K') >= 0 ? '<span class="badge">4K</span>' : '';
+    var logoHtml = logoBox(c.logo, c.name);
+    return '<div class="item' + (current && current.name===c.name?' active':'') + '" data-name="' + esc(c.name) + '" data-url="' + esc(c.url) + '" data-group="' + esc(c.group) + '" data-logo="' + esc(c.logo || '') + '">' +
+      '<span class="logo">' + logoHtml + '</span>' +
+      '<span class="name">' + esc(c.name) + '</span>' + badge +
+      '<span class="star' + (fav?' on':'') + '" data-fav="' + esc(c.name) + '">' + (fav?'★':'☆') + '</span>' +
+    '</div>';
+  }
+
+  function renderList(){
+    var favs = getFavs();
+    var collapsed = getCollapsed();
+    var kwFiltered = channels.filter(function(c){
+      return !keyword || c.name.toLowerCase().indexOf(keyword.toLowerCase()) >= 0;
+    });
+    var filtered = kwFiltered.filter(function(c){
+      return tab === 'all' || favs.indexOf(c.name) >= 0;
+    });
+    document.getElementById('cnt').textContent = filtered.length + ' 台';
+    if(filtered.length === 0){
+      listEl.innerHTML = '<div class="empty">' + (tab==='fav' ? '还没有收藏，点频道右侧的 ☆ 添加' : '没有匹配的频道') + '</div>';
+      return;
+    }
+    var groups = buildGroupOrder();
+    var html = '';
+
+    // 顶部星标分组：按用户收藏顺序平铺展示（不受当前 tab 限制，仅受搜索词过滤）
+    var favSet = {};
+    var favOrdered = [];
+    favs.forEach(function(n){ if(!favSet[n]){ favSet[n] = 1; favOrdered.push(n); } });
+    var starList = [];
+    favOrdered.forEach(function(n){
+      var ch = kwFiltered.filter(function(c){ return c.name === n; })[0];
+      if(ch) starList.push(ch);
+    });
+    if(starList.length > 0 && tab === 'all'){
+      var stKey = 'g:__star__';
+      var stCol = !!collapsed[stKey];
+      var stBody = '';
+      starList.forEach(function(c){ stBody += itemHtml(c, favs); });
+      html += '<div class="grp' + (stCol?' collapsed':'') + '">' +
+        '<div class="grouptitle fav' + (stCol?' collapsed':'') + '" data-gkey="' + stKey + '"><span class="arrow">▾</span><span class="star-ic">★</span>星标<span class="cnt">' + starList.length + '</span></div>' +
+        '<div class="grp-body">' + stBody + '</div>' +
+      '</div>';
+    }
+
+    groups.forEach(function(g){
+      var list = filtered.filter(function(c){ return c.group === g; });
+      if(list.length === 0) return;
+      var gKey = 'g:' + g;
+      var gCol = !!collapsed[gKey];
+      // 按子分组归类（sub 为空的平铺在组下，不显示子标题）
+      var subs = [];
+      var plain = [];
+      list.forEach(function(c){
+        if(c.sub){ var f = subs.filter(function(s){return s.name===c.sub;})[0]; if(!f){ f={name:c.sub,items:[]}; subs.push(f); } f.items.push(c); }
+        else plain.push(c);
+      });
+      var bodyHtml = '';
+      subs.forEach(function(s){
+        var sKey = 'g:' + g + '|s:' + s.name;
+        var sCol = !!collapsed[sKey];
+        bodyHtml += '<div class="subtitle' + (sCol?' collapsed':'') + '" data-skey="' + esc(sKey) + '"><span class="arrow">▾</span>' + esc(s.name) + '<span class="cnt">' + s.items.length + '</span></div>';
+        bodyHtml += '<div class="sub-body"' + (sCol?' style="display:none"':'') + '>';
+        s.items.forEach(function(c){ bodyHtml += itemHtml(c, favs); });
+        bodyHtml += '</div>';
+      });
+      plain.forEach(function(c){ bodyHtml += itemHtml(c, favs); });
+      html += '<div class="grp' + (gCol?' collapsed':'') + '">' +
+        '<div class="grouptitle' + (gCol?' collapsed':'') + '" data-gkey="' + esc(gKey) + '"><span class="arrow">▾</span>' + esc(g) + '<span class="cnt">' + list.length + '</span></div>' +
+        '<div class="grp-body">' + bodyHtml + '</div>' +
+      '</div>';
+    });
+    listEl.innerHTML = html;
+  }
+
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // 台标盒：有台标用图片(失败回退文字)，无台标用频道名缩写
+  function logoBox(logo, name){
+    var short = logoShort(name);
+    if(logo){
+      // tvg-logo 可能是完整地址（使用者自己的 m3u），也可能只是本地文件名
+      var im = /^https?:\/\//i.test(logo) ? logo : ('/logo/' + encodeURIComponent(logo) + '.png');
+      return '<img src="' + im + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.querySelector(\'.txt\').style.display=\'block\'">' +
+             '<span class="txt" style="display:none">' + esc(short) + '</span>';
+    }
+    return '<span class="txt">' + esc(short) + '</span>';
+  }
+  function logoShort(name){
+    // 取前 4 个有效字符做缩写
+    var s = String(name).replace(/^(CCTV|CGTN|HNTV|ZZTV|CETV|IPTV|CHC)/i, function(m){ return m.toUpperCase(); });
+    if(s.length > 4) s = s.slice(0, 4);
+    return s;
+  }
+  function showNowLogo(logo, name){
+    var box = document.getElementById('nowLogo');
+    box.innerHTML = logoBox(logo, name);
+    // nowLogo 里的 img 默认 display:none，加载后显示
+    var img = box.querySelector('img');
+    var txt = box.querySelector('.txt');
+    if(img){
+      img.style.display = 'block';
+      if(txt) txt.style.display = 'none';
+      img.onerror = function(){ img.style.display='none'; if(txt){ txt.style.display='block'; txt.textContent=esc(logoShort(name)); } };
+      img.onload = function(){ img.style.display='block'; if(txt) txt.style.display='none'; };
+    } else if(txt){
+      txt.style.display = 'block';
+    }
+  }
+
+  listEl.addEventListener('click', function(e){
+    // 一级分组标题：折叠/展开
+    var gt = e.target.closest('.grouptitle');
+    if(gt){
+      var gk = gt.getAttribute('data-gkey');
+      var col = getCollapsed();
+      col[gk] = !col[gk];
+      saveCollapsed(col);
+      renderList();
+      return;
+    }
+    // 二级子组标题：折叠/展开
+    var st = e.target.closest('.subtitle');
+    if(st){
+      var sk = st.getAttribute('data-skey');
+      var col2 = getCollapsed();
+      col2[sk] = !col2[sk];
+      saveCollapsed(col2);
+      renderList();
+      return;
+    }
+    var star = e.target.closest('.star');
+    if(star){
+      e.stopPropagation();
+      toggleFav(star.getAttribute('data-fav'));
+      return;
+    }
+    var item = e.target.closest('.item');
+    if(!item) return;
+    play({name:item.getAttribute('data-name'), url:item.getAttribute('data-url'), group:item.getAttribute('data-group'), logo:item.getAttribute('data-logo') || null});
+    if(window.innerWidth <= 820 || document.documentElement.classList.contains('touch')) closeSidebar();
+  });
+
+  searchEl.addEventListener('input', function(){ keyword = searchEl.value.trim(); renderList(); });
+
+  document.querySelectorAll('.tab').forEach(function(t){
+    t.addEventListener('click', function(){
+      document.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('active'); });
+      t.classList.add('active');
+      tab = t.getAttribute('data-tab');
+      renderList();
+    });
+  });
+
+  document.getElementById('prevBtn').onclick = function(){ step(-1); };
+  document.getElementById('nextBtn').onclick = function(){ step(1); };
+  function step(dir){
+    if(channels.length === 0) return;
+    var idx = current ? channels.findIndex(function(c){ return c.name === current.name; }) : -1;
+    idx = (idx + dir + channels.length) % channels.length;
+    play(channels[idx]);
+    var active = listEl.querySelector('.item.active');
+    if(active) active.scrollIntoView({block:'nearest'});
+  }
+
+  favBtn.onclick = function(){ if(current) toggleFav(current.name); };
+
+  // ===== 节目表 =====
+  var epgPanel = document.getElementById('epgPanel');
+  var epgData = null;          // {updated, programs:{name:[...]}}
+  var epgDayOffset = 0;        // 0=今天 1=明天 2=后天
+  var epgOpen = false;
+  /* 节目单在路由器上每天 04:20 由 cron 重抓一次。页面这边不能只读一次：
+     App / 电视常年不关，读一次就永远是开机那天的快照，三四天后窗口就空了。
+     所以定两条：打开节目单时超过 30 分钟就重拉；跨天（日期变了）立刻强制重拉。 */
+  var epgAt = 0;               // 上次真正拉到数据的时间
+  var epgDay = '';             // 拉取时的本地日期，用来发现跨天
+  var epgLoading = false, epgWaiters = [];
+  var EPG_TTL = 30 * 60 * 1000;
+  function todayKey(){
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+  function fmtTime(ts){
+    var d = new Date(ts * 1000);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function dayLabel(offset){
+    var d = new Date();
+    d.setDate(d.getDate() + offset);
+    var wd = ['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
+    return (offset === 0 ? '今天 ' : offset === 1 ? '明天 ' : (d.getMonth()+1) + '/' + d.getDate() + ' ') + wd;
+  }
+  function dayRange(offset){
+    var d = new Date();
+    d.setHours(0,0,0,0);
+    d.setDate(d.getDate() + offset);
+    var s = Math.floor(d.getTime()/1000);
+    return [s, s + 86400];
+  }
+
+  /* force=true 无条件重拉；否则只在没数据 / 超过 TTL / 跨天时才发请求。
+     拉的过程中有新调用就排队，避免同时发好几个请求。 */
+  function loadEpg(cb, force){
+    var stale = !epgAt || (Date.now() - epgAt > EPG_TTL) || epgDay !== todayKey();
+    if(epgData && !force && !stale){ cb && cb(); return; }
+    if(cb) epgWaiters.push(cb);
+    if(epgLoading) return;
+    epgLoading = true;
+    function done(){
+      epgLoading = false;
+      var ws = epgWaiters; epgWaiters = [];
+      for(var i = 0; i < ws.length; i++){ try{ ws[i] && ws[i](); }catch(e){} }
+      if(epgOpen) renderEpg();      // 拉完把面板上的数据换掉
+      updateNowProg();              // 控制栏的「当前 / 下一档」也跟着换
+    }
+    fetch('/epg.json?t=' + Date.now()).then(function(r){
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function(d){
+      epgData = d; epgAt = Date.now(); epgDay = todayKey();
+      done();
+    }).catch(function(e){
+      epgData = {updated:'', programs:{}, error:String(e)};
+      epgAt = Date.now() - EPG_TTL + 60000;   // 失败别锁死，一分钟后还能再试
+      done();
+    });
+  }
+
+  /* 跨天：页面长期开着时，把新一天的节目单自己拉下来（每分钟检查一次，几乎无开销） */
+  function epgDayWatch(){
+    if(!epgAt || epgLoading) return;
+    if(epgDay === todayKey()) return;
+    epgDayOffset = 0;                 // 跨天后回到「今天」，别停在用户上次选的后天
+    loadEpg(null, true);
+    renderEpgDays();               // 「今天 / 明天」的日期标签也要跟着走
+    if(epgOpen) renderEpg();
+  }
+  setInterval(epgDayWatch, 60000);
+
+  /* 调试钩子：自动化测试要能直接触发重拉 / 伪造跨天，不影响正常逻辑 */
+  window.__epg = {
+    reload: function(){ loadEpg(null, true); },
+    watch: epgDayWatch,
+    setDay: function(d){ epgDay = d; },
+    state: function(){
+      return { at: epgAt, day: epgDay, today: todayKey(), loading: epgLoading,
+        updated: (epgData && epgData.updated) || '', error: !!(epgData && epgData.error),
+        channels: (epgData && Object.keys(epgData.programs || {}).length) || 0 };
+    }
+  };
+
+  // 控制栏状态：当前节目 / 下一档（时间段在前）
+  var npCurRange = null;   // 当前节目起止，供进度条轻量刷新
+  function updateNowProg(){
+    if(!nowProgEl) return;
+    npCurRange = null;
+    if(!current){ nowProgEl.innerHTML = ''; return; }
+    if(!epgData || epgData.error){
+      nowProgEl.innerHTML = '<div class="np none-box"><span class="np none">节目信息加载中…</span></div>';
+      return;
+    }
+    var progs = epgData.programs[current.name];
+    if(!progs || !progs.length){
+      nowProgEl.innerHTML = '<div class="np none-box"><span class="np none">该频道暂无节目单</span></div>';
+      return;
+    }
+    var now = Math.floor(Date.now()/1000);
+    var cur = null, nxt = null, idx = -1;
+    for(var i=0;i<progs.length;i++){
+      var p = progs[i];
+      if(now >= p.s && now < p.e){ cur = p; idx = i; break; }
+      if(now < p.s){ idx = i - 1; break; }
+    }
+    if(cur){
+      nxt = progs[idx+1] || progs[idx+2] || null;
+      // 若紧跟的下一条与当前重叠（异常数据），跳过
+      if(nxt && nxt.s < cur.e) nxt = progs[idx+2] || null;
+    } else {
+      nxt = (idx >= 0 && progs[idx+1]) ? progs[idx+1] : (progs[0] || null);
+      if(nxt && now >= nxt.e) nxt = null;
+    }
+    var html = '';
+    if(cur){
+      var span = cur.e - cur.s;
+      var pct = span > 0 ? Math.max(0, Math.min(100, (now - cur.s) / span * 100)) : 0;
+      npCurRange = { s: cur.s, e: cur.e };
+      html += '<div class="np cur">'
+        + '<span class="np-tm">' + fmtTime(cur.s) + '–' + fmtTime(cur.e) + '</span>'
+        + '<span class="np-ti">' + esc(cur.t) + '</span>'
+        + '<span class="np-bar"><i style="width:' + pct.toFixed(1) + '%"></i></span>'
+        + '</div>';
+    }
+    if(nxt){
+      html += '<div class="np next">'
+        + '<span class="np-lb">下一档</span>'
+        + '<span class="np-tm">' + fmtTime(nxt.s) + '–' + fmtTime(nxt.e) + '</span>'
+        + '<span class="np-ti">' + esc(nxt.t) + '</span>'
+        + '</div>';
+    }
+    if(!cur && !nxt){ html = '<div class="np none-box"><span class="np none">该频道节目信息暂不可用</span></div>'; }
+    nowProgEl.innerHTML = html;
+  }
+
+  // 只刷新进度条宽度，避免整块重建造成的跳动
+  function tickProgBar(){
+    if(!npCurRange) return;
+    var bar = nowProgEl && nowProgEl.querySelector('.np-bar i');
+    if(!bar) return;
+    var now = Math.floor(Date.now()/1000);
+    var span = npCurRange.e - npCurRange.s;
+    if(span <= 0) return;
+    var pct = Math.max(0, Math.min(100, (now - npCurRange.s) / span * 100));
+    bar.style.width = pct.toFixed(1) + '%';
+  }
+
+  function renderEpgDays(){
+    var el = document.getElementById('epgDays');
+    var html = '';
+    for(var i=0;i<3;i++){
+      html += '<div class="epg-day' + (i===epgDayOffset?' active':'') + '" data-day="' + i + '">' + dayLabel(i) + '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  function renderEpg(){
+    var titleEl = document.getElementById('epgTitle');
+    var metaEl = document.getElementById('epgMeta');
+    var listEl2 = document.getElementById('epgList');
+    var name = current ? current.name : null;
+    titleEl.textContent = (name || '未选择频道') + ' · 完整节目单';
+
+    if(!epgData){
+      listEl2.innerHTML = '<div class="epg-loading">加载节目单…</div>';
+      return;
+    }
+    if(epgData.error){
+      metaEl.textContent = '';
+      listEl2.innerHTML = '<div class="epg-empty"><div class="big">节目单加载失败</div>' + esc(epgData.error) + '<br>请稍后重试，或检查路由器网络。</div>';
+      return;
+    }
+    metaEl.textContent = '数据来源 ' + (epgData.source || 'EPG') + ' · 更新于 ' + (epgData.updated || '未知') + ' · 部分频道暂无节目单';
+
+    if(!name){ listEl2.innerHTML = '<div class="epg-empty"><div class="big">请先选择一个频道</div></div>'; return; }
+    var progs = epgData.programs[name];
+    if(!progs || progs.length === 0){
+      listEl2.innerHTML = '<div class="epg-empty"><div class="big">该频道暂无节目单</div>地方台、IPTV 专题频道等暂无公开节目数据。<br>可查看央视、卫视频道的节目表。</div>';
+      return;
+    }
+
+    var range = dayRange(epgDayOffset);
+    var today = progs.filter(function(p){ return p.s < range[1] && p.e > range[0]; });
+    if(today.length === 0){
+      listEl2.innerHTML = '<div class="epg-empty"><div class="big">' + dayLabel(epgDayOffset) + '暂无节目单</div>节目单通常提前一天更新。</div>';
+      return;
+    }
+
+    var nowSec = Math.floor(Date.now()/1000);
+    var html = '';
+    today.forEach(function(p){
+      var isNow = nowSec >= p.s && nowSec < p.e;
+      var isPast = p.e <= nowSec;
+      var cls = 'epg-row' + (isNow?' now':'') + (isPast?' past':'');
+      var pct = isNow ? Math.min(100, Math.max(0, (nowSec - p.s) / (p.e - p.s) * 100)) : 0;
+      var live = isNow ? '<span class="live-tag">直播中</span>' : '';
+      var desc = p.d ? '<div class="desc">' + esc(p.d) + '</div>' : '';
+      var prog = isNow ? '<div class="prog"><i style="width:' + pct.toFixed(1) + '%"></i></div>' : '';
+      html += '<div class="' + cls + '">' +
+        '<div class="time">' + fmtTime(p.s) + '<span class="end">' + fmtTime(p.e) + '</span></div>' +
+        '<div class="bar"><div class="ttl">' + esc(p.t) + live + '</div>' + desc + prog + '</div>' +
+      '</div>';
+    });
+    listEl2.innerHTML = html;
+
+    // 自动滚动到"直播中"或最接近当前的节目
+    setTimeout(function(){
+      var nowRow = listEl2.querySelector('.epg-row.now');
+      if(nowRow){ nowRow.scrollIntoView({block:'center'}); }
+    }, 60);
+  }
+
+  function openEpg(){
+    if(!current){ showError('请选择频道', '先从左侧选择一个频道，再查看它的节目表。'); return; }
+    /* 节目单是压在最上面的模态面板，但左侧列表的层级比它高：
+       触屏是点底部按钮直接进来的（不经过 tvNav 的 epg 分支），列表还开着就会盖住节目单 */
+    if(window.__tv && window.__tv.listOpen && typeof window.tvNav === 'function') window.tvNav('back');
+    closeSidebar();
+    epgOpen = true;
+    epgPanel.classList.add('show');
+    epgDayOffset = 0;
+    renderEpgDays();
+    renderEpg();
+    loadEpg(function(){ renderEpg(); });
+  }
+  function closeEpg(){ epgOpen = false; epgPanel.classList.remove('show'); }
+
+  document.getElementById('epgBtn').onclick = openEpg;
+  document.getElementById('epgClose').onclick = closeEpg;
+  document.getElementById('epgDays').addEventListener('click', function(e){
+    var d = e.target.closest('.epg-day');
+    if(!d) return;
+    epgDayOffset = parseInt(d.getAttribute('data-day'), 10);
+    renderEpgDays();
+    renderEpg();
+  });
+
+  document.getElementById('fullBtn').onclick = function(){
+    var inFull = document.fullscreenElement || document.webkitFullscreenElement;
+    if(!inFull){
+      // 进入全屏时把系统状态栏主题强制设为纯黑，消除安卓 Edge 顶部白色状态栏
+      var m = document.querySelector('meta[name="theme-color"]');
+      if(m) m.setAttribute('content', '#000000');
+      document.documentElement.style.background = '#000';
+      document.body.style.background = '#000';
+      var mobile = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+      // 移动端优先原生视频全屏（沉浸式，状态栏隐藏最彻底）
+      if(mobile && video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+      else if(video.requestFullscreen) video.requestFullscreen().catch(function(){ fullDoc(); });
+      else if(video.webkitRequestFullscreen) video.webkitRequestFullscreen();
+      else fullDoc();
+    } else {
+      if(document.exitFullscreen) document.exitFullscreen();
+      else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+  };
+  // 无论从哪个按钮进入全屏（含 video 原生全屏键），都强制状态栏/背景为纯黑
+  function forceDarkChrome(){
+    var m = document.querySelector('meta[name="theme-color"]');
+    if(m) m.setAttribute('content', '#000000');
+    document.documentElement.style.background = '#000';
+    document.body.style.background = '#000';
+  }
+  document.addEventListener('fullscreenchange', forceDarkChrome);
+  document.addEventListener('webkitfullscreenchange', forceDarkChrome);
+  function fullDoc(){
+    var el = document.documentElement;
+    if(el.requestFullscreen) el.requestFullscreen();
+    else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  }
+
+  var sidebar = document.getElementById('sidebar');
+  var overlay = document.getElementById('overlay');
+  function openSidebar(){
+    sidebar.classList.add('open');
+    overlay.classList.add('show');
+    document.documentElement.classList.add('list-open');
+  }
+  function closeSidebar(){
+    sidebar.classList.remove('open');
+    overlay.classList.remove('show');
+    document.documentElement.classList.remove('list-open');
+  }
+  document.getElementById('menuBtn').onclick = openSidebar;
+  overlay.onclick = closeSidebar;
+
+  /* ===== 对外接口：电视端 App 用它切台 / 收藏 ===== */
+  window.tvPlayerApi = {
+    step: function(dir){ step(dir); },
+    current: function(){ return current; },
+    isFav: function(n){ return n ? isFav(n) : false; },
+    toggleFav: function(n){ if(!n) return false; toggleFav(n); return isFav(n); }
+  };
+
+  /* ===== 触屏：点按显隐控制栏 / 双击暂停 / 上下滑调音量与亮度 ===== */
+  (function(){
+    var TOUCH = (navigator.maxTouchPoints || 0) > 0 && !!('ontouchstart' in window);
+    if(!TOUCH) return;
+    var doc = document.documentElement;
+    doc.classList.add('touch');
+    // 抽屉渐变遮罩（和电视端同款底色）
+    if(!document.querySelector('.m-scrim')){
+      var sc = document.createElement('div');
+      sc.className = 'm-scrim';
+      document.body.appendChild(sc);
+    }
+    if(video) video.removeAttribute('controls');   // 用自己的手势层，避免和系统控件打架
+
+    var wrap = document.querySelector('.player-wrap');
+
+    // 亮度蒙版（浏览器没有系统亮度接口，用黑色蒙版模拟；App 内走窗口亮度）
+    var dim = document.createElement('div');
+    dim.id = 'dimOverlay';
+    document.body.appendChild(dim);
+
+    // 手势层
+    var layer = document.createElement('div');
+    layer.className = 'touchlayer';
+    wrap.appendChild(layer);
+
+    // 数值提示
+    var tip = document.createElement('div');
+    tip.className = 'gtip';
+    tip.innerHTML = '<div class="lab"></div><div class="val"></div><div class="bar"><i></i></div>';
+    document.body.appendChild(tip);
+    var tipLab = tip.querySelector('.lab'), tipVal = tip.querySelector('.val'), tipBar = tip.querySelector('.bar i');
+    var tipTimer = 0;
+
+    function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+
+    var bri = 1, vol = 1;
+    try{
+      var sv = parseFloat(localStorage.getItem('iptv_vol')); if(!isNaN(sv)) vol = clamp(sv, 0, 1);
+      var sb = parseFloat(localStorage.getItem('iptv_bri')); if(!isNaN(sb)) bri = clamp(sb, 0.15, 1);
+    }catch(e){}
+
+    var nat = window.TVNative || null;
+
+    function applyVol(){
+      if(nat && nat.setVolume){
+        try{ nat.setVolume(Math.round(vol * 100)); }catch(e){}
+      } else if(video){
+        try{ video.volume = vol; video.muted = vol < 0.01; }catch(e){}
+      }
+    }
+    function applyBri(){
+      if(nat && nat.setBrightness){
+        try{ nat.setBrightness(Math.round(bri * 100)); dim.style.opacity = '0'; return; }catch(e){}
+      }
+      dim.style.opacity = String((1 - bri) * 0.78);
+    }
+
+    // 初始值：App 内读系统媒体音量
+    if(nat && nat.getVolume){
+      try{ var nv = nat.getVolume(); if(nv >= 0) vol = clamp(nv / 100, 0, 1); }catch(e){}
+    }
+    applyVol();
+    applyBri();
+
+    function showTip(label, v, txt){
+      tipLab.textContent = label;
+      tipVal.textContent = txt;
+      tipBar.style.width = Math.round(v * 100) + '%';
+      tip.classList.add('on');
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(function(){ tip.classList.remove('on'); }, 900);
+    }
+
+    function togglePlay(){
+      if(window.__tvNativeMode){ showTip('直播', 1, '正在播放'); return; }
+      try{
+        if(video.paused){ video.play(); showTip('播放', 1, '继续播放'); }
+        else { video.pause(); showTip('暂停', 0, '已暂停'); }
+      }catch(e){}
+    }
+
+    var st = { x:0, y:0, mode:null, v0:1, b0:1, moved:false, lastTap:0, tapTimer:0 };
+
+    layer.addEventListener('touchstart', function(e){
+      if(e.touches.length !== 1){ st.mode = 'multi'; return; }
+      var t = e.touches[0];
+      st.x = t.clientX; st.y = t.clientY;
+      st.mode = null; st.moved = false;
+      st.v0 = vol; st.b0 = bri;
+      e.preventDefault();
+    }, { passive:false });
+
+    layer.addEventListener('touchmove', function(e){
+      if(st.mode === 'multi' || e.touches.length !== 1) return;
+      var t = e.touches[0];
+      var dx = t.clientX - st.x, dy = t.clientY - st.y;
+      if(!st.mode){
+        // 纵向位移明显才认作音量/亮度手势；横向滑动交给系统（如返回手势）
+        if(Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.15){
+          st.mode = (st.x < window.innerWidth / 2) ? 'bri' : 'vol';
+        } else if(Math.abs(dx) > 12){
+          st.mode = 'none';
+        }
+      }
+      if(st.mode === 'bri' || st.mode === 'vol'){
+        st.moved = true;
+        var h = Math.max(260, window.innerHeight);
+        var d = -dy / (h * 0.6);          // 整屏高度 60% ≈ 0→100%
+        if(st.mode === 'vol'){
+          vol = clamp(st.v0 + d, 0, 1);
+          applyVol();
+          showTip('音量', vol, Math.round(vol * 100) + '%');
+        } else {
+          bri = clamp(st.b0 + d, 0.15, 1);
+          applyBri();
+          showTip('亮度', bri, Math.round(bri * 100) + '%');
+        }
+        e.preventDefault();
+      }
+    }, { passive:false });
+
+    layer.addEventListener('touchend', function(){
+      if(st.moved){
+        st.mode = null; st.moved = false;
+        try{
+          localStorage.setItem('iptv_vol', vol.toFixed(3));
+          localStorage.setItem('iptv_bri', bri.toFixed(3));
+        }catch(err){}
+        return;
+      }
+      if(st.mode === 'multi'){ st.mode = null; return; }
+      st.mode = null;
+      var now = Date.now();
+      if(now - st.lastTap < 300){          // 双击：暂停 / 继续
+        clearTimeout(st.tapTimer);
+        st.lastTap = 0;
+        // 电视皮肤接管时双击 = 播放/暂停（和手机习惯一致）
+        if(window.__tvReady && window.tvNav){ window.__tvTapAt = Date.now(); window.tvNav('playpause'); return; }
+        togglePlay();
+        return;
+      }
+      st.lastTap = now;
+      st.tapTimer = setTimeout(function(){  // 单击：显隐控制栏
+        st.lastTap = 0;
+        // 电视皮肤接管时单击 = 呼出 / 收起频道列表（等于遥控器的确认键）
+        if(window.__tvReady && window.tvNav){
+          if(Date.now() - (window.__tvTapAt || 0) < 400) return;   // 这一下已经被皮肤当成滑动了
+          window.__tvTapAt = Date.now();
+          window.tvNav(window.__tv && window.__tv.listOpen ? 'back' : 'ok');
+          return;
+        }
+        doc.classList.toggle('ui-hidden');
+      }, 290);
+    });
+
+    layer.addEventListener('touchcancel', function(){ st.mode = null; st.moved = false; });
+
+    // 控制栏隐藏后留一个悬浮入口，方便再打开频道列表
+    var fm = document.createElement('div');
+    fm.id = 'floatMenu';
+    fm.textContent = '频道';
+    fm.onclick = function(){ doc.classList.remove('ui-hidden'); openSidebar(); };
+    document.body.appendChild(fm);
+  })();
+
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ if(epgOpen) closeEpg(); return; }
+    if(e.target === searchEl) return;
+    if(epgOpen) return;
+    if(e.key === 'ArrowLeft') step(-1);
+    else if(e.key === 'ArrowRight') step(1);
+    else if(e.key === ' '){ e.preventDefault(); if(video.paused) video.play(); else video.pause(); }
+  });
+
+  fetch('/channels.json').then(function(r){ return r.json(); }).then(function(data){
+    channels = data;
+    renderList();
+    // 进来就直接出画：接着上次看的台，没有记录就播第一台
+    // App 内由注入的 tvnav 自己续播，这里跳过，避免同一个台连两次流
+    var inApp = /IPTVApp/i.test(navigator.userAgent);
+    var last = null;
+    try { last = localStorage.getItem('tv_last'); } catch(e){}
+    var pick = channels[0];
+    if(last){
+      for(var i=0;i<channels.length;i++){ if(channels[i].name === last){ pick = channels[i]; break; } }
+    }
+    if(pick && !inApp) play(pick);
+    // 预加载节目单，供控制栏"当前/下一档"使用；30 秒全量刷新，5 秒微调进度条
+    loadEpg(function(){ updateNowProg(); });
+    setInterval(updateNowProg, 30000);
+    setInterval(tickProgBar, 5000);
+  }).catch(function(e){
+    showError('加载频道列表失败', String(e));
+  });
+
+  /* ===== 网页端也套电视端皮肤：进来就是全屏出画，左侧列表按需滑出 ===== */
+  /* tvnav.js 里自带两套操作逻辑（遥控器 / 键鼠 与 触屏），这里不再按设备筛掉，
+     只把「电脑窄窗口」留给原来的三栏布局；手机竖屏由 tvnav 自己判断后退出。 */
+  (function(){
+    if(window.__tvReady) return;
+    var mq = window.matchMedia ? window.matchMedia('(pointer:coarse)') : null;
+    var coarse = !!(mq && mq.matches) && (navigator.maxTouchPoints || 0) > 0;
+    if(!coarse && window.innerWidth <= 820) return;
+    var s = document.createElement('script');
+    s.src = 'tvnav.js?v=16';
+    s.onerror = function(){ /* 皮肤文件缺失时退回原来的三栏布局 */ };
+    document.body.appendChild(s);
+  })();
+})();
+</script>
+</body>
+</html>

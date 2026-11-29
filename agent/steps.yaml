@@ -1,0 +1,366 @@
+# Boxless 步骤图 —— 给 AI Agent 机器可读的执行顺序
+#
+# 用法：
+#   1. Agent 先读 AGENTS.md（角色、红线、门禁、失败分支），再读本文件；
+#   2. 按 id 顺序执行，不要并行两个阶段；
+#   3. 每步必须过 verify 才进下一步；verify != pass 时跳 on_fail；
+#   4. optional: true 的步骤在用户说「先能用就行」时可跳过；
+#   5. danger: true 的步骤执行前必须得到用户明确同意。
+#
+# 占位符（开工前由 s0 填好，之后全文替换）：
+#   {{router_ip}}      路由器 LAN IP，默认 192.168.1.1
+#   {{iface_ip}}       收组播那块网卡在本机的 IP（0.0.0.0 = 让系统选）
+#   {{candidate_list}} 用户自备的候选清单路径（m3u / txt，每行含组播地址）
+#   {{test_target}}    verified.json 里任意一条 239.x.x.x:端口，用于冒烟
+#   {{epg_src}}        用户可访问的 XMLTV 地址（没有就跳过 s7）
+#   {{stage_dir}}      本地暂存目录，默认 deploy/
+#   {{application_id}} 电视端 APK 的包名（android-tv/app/build.gradle 里那个）
+
+version: 1
+project: "boxless"
+entry: "AGENTS.md"
+docs_root: "docs"
+artifacts_root: "deploy/"
+exit_when: "G5 通过，且用户能自己打开网址换台"
+
+steps:
+
+  - id: "s0-preflight"
+    phase: "前提"
+    gate: "G0"
+    optional: false
+    danger: false
+    goal: "确认四条硬前提，把会话事实落盘，避免后面反复问用户"
+    ask_user:
+      - "机顶盒现在能正常看直播吗？"
+      - "路由器是 OpenWrt 系吗？能 SSH 进去吗？地址是多少？"
+      - "你手上有没有一份候选频道清单（m3u / txt）？"
+      - "光猫上有几个 LAN 口？有没有一个标注 ITV / IPTV 的独立口？机顶盒插哪个口？路由器接哪个口？"
+    run:
+      - "ssh -o BatchMode=yes -o ConnectTimeout=5 root@{{router_ip}} 'cat /etc/openwrt_release'"
+      - "写入 deploy/session.json：router_ip / 网卡名 / 候选清单路径 / 芯片架构 / topology 占位对象"
+    verify:
+      - cmd: "ssh root@{{router_ip}} 'cat /etc/openwrt_release | head -3'"
+        expect: "输出含 DISTRIB_ID 或 PRETTY_NAME"
+      - cmd: "ssh root@{{router_ip}} 'opkg --version || apk --version'"
+        expect: "能识别包管理器（opkg 或 apk）"
+    on_fail:
+      - "机顶盒不能看 -> 停止。说明业务未开通/欠费，本方案不适用，不要继续"
+      - "不能 SSH -> 转人工执行模式：每条命令给出可直接粘贴的完整原文，一次只给一条"
+      - "没有候选清单 -> 停止。本仓库不提供、不引导任何获取方式"
+      - "说不清光猫口位 -> 给一张带编号的口位图让他指，不要自己猜"
+    artifacts: ["deploy/session.json"]
+    docs: ["docs/01-discover.md"]
+    next: "s0-topology"
+
+  - id: "s0-topology"
+    phase: "前提"
+    gate: "G0"
+    optional: false
+    danger: false
+    goal: "先画出光猫 / 机顶盒 / 路由器的连接关系，判定拓扑分支 A / B / C，才允许开始实测"
+    ask_user:
+      - "光猫上有几个 LAN 口？有没有一个标注 ITV / IPTV 的独立口？"
+      - "机顶盒的网线插在哪个口？路由器接在哪个口？是不是单线复用？"
+    run:
+      - "写入 deploy/session.json 的 topology：lan_count / itv_port / settop_port / router_port / branch / single_wire"
+      - "分支 A（有专用 ITV 口）-> 后续准备 VLAN 子接口；分支 B（任意口泛洪）-> 单线复用，WAN 口既拨号又收组播；分支 C（完全不泛洪）-> 停止并说明需要镜像口/VLAN 剥离"
+      - "不要照搬教科书拓扑：本次实测中 ITV 口所在网段只用于 EPG 与鉴权，视频组播走 LAN 二层泛洪"
+    verify:
+      - cmd: "python3 -c \"import json;d=json.load(open('deploy/session.json'));t=d['topology'];print(t['branch'], t.get('settop_port'), t.get('router_port'))\""
+        expect: "branch 为 A / B / C 之一，且 settop_port 与 router_port 均已记录（非空）"
+    on_fail:
+      - "用户答不上来 -> 给带编号的口位图让他指，不要自己猜"
+      - "判定为 C -> 停止。说明需要镜像端口或 VLAN 剥离，超出本仓库范围"
+      - "用户描述与后续实测冲突 -> 以实测为准，回本步更新 topology.branch 并记下冲突原因（pitfalls A1）"
+    artifacts: ["deploy/session.json"]
+    docs: ["docs/01-discover.md", "WORKFLOW.md"]
+    next: "s1-probe-port"
+
+  - id: "s1-probe-port"
+    phase: "找源"
+    gate: "G1"
+    optional: false
+    danger: false
+    goal: "按 s0-topology 记录的分支，实测确认哪个物理口在组播域里"
+    ask_user:
+      - "物理动作：按 topology.branch 把网线插到指定口，笔记本直插光猫 LAN 口（只能人做）"
+    run:
+      - "在候选清单里挑 1 条做冒烟：python3 tools/verify_mcast.py one.txt {{iface_ip}} --wait 3"
+      - "并行观察：tcpdump -i <口> -nn -c 20 'net 224.0.0.0/4'"
+    verify:
+      - cmd: "python3 tools/verify_mcast.py one.txt {{iface_ip}} --wait 3"
+        expect: "输出 OK，且 pkt >= 10、kind 为 bare 或 rtp"
+    on_fail:
+      - "完全抓不到包 -> 先核对 topology 与实测是否一致，再换口重试；多网卡机器显式指定 {{iface_ip}}"
+      - "有包但脚本 join 失败 -> 检查 IGMP 版本与 rp_filter，见 docs/01 第五节"
+      - "只有机顶盒那一路能收 -> 需要镜像端口或 VLAN 剥离，属超出本仓库范围，告知用户"
+    artifacts: ["deploy/logs/s1-tcpdump.txt"]
+    docs: ["docs/01-discover.md"]
+    next: "s2-ingest"
+
+  - id: "s2-ingest"
+    phase: "找源"
+    gate: "G1"
+    optional: false
+    danger: false
+    goal: "把用户提供的清单解析成统一的「IP:端口」候选列表"
+    ask_user: []
+    run:
+      - "解析 m3u / txt，剥离 udp://@、rtp://、igmp:// 前缀，只留 IP 和端口"
+      - "去重、剔除明显非法项，统计原始条数"
+    verify:
+      - cmd: "wc -l {{stage_dir}}cand.txt"
+        expect: "条数 > 0，且与用户清单规模同量级"
+    on_fail:
+      - "条数异常少 -> 清单可能不是 m3u 格式，先打印前 5 行给用户确认"
+    artifacts: ["deploy/cand.txt"]
+    docs: ["docs/01-discover.md"]
+    next: "s3-verify-streams"
+
+  - id: "s3-verify-streams"
+    phase: "找源"
+    gate: "G1"
+    optional: false
+    danger: false
+    goal: "批量主动加组验证，产出唯一可信的频道来源 verified.json"
+    ask_user: []
+    run:
+      - "python3 tools/verify_mcast.py {{stage_dir}}cand.txt {{iface_ip}} --wait 3 --workers 4 --json {{stage_dir}}verified.json"
+    verify:
+      - cmd: "python3 -c \"import json;d=json.load(open('deploy/verified.json'));print(len(d['verified']))\""
+        expect: ">= 1（正常家庭清单在 100~200 之间）"
+    on_fail:
+      - "全部 FAIL -> 回到 s1，端口/网卡/IGMP 有问题，不要在转发层瞎试"
+      - "可用率 < 30% -> 清单地域不对，让用户换本地市的清单"
+      - "并发调大后出现假阴性 -> 把 --workers 降到 4 重跑"
+    artifacts: ["deploy/verified.json", "deploy/logs/s3-verify.txt"]
+    docs: ["docs/01-discover.md"]
+    next: "s4-relay"
+
+  - id: "s4-relay"
+    phase: "转发"
+    gate: "G2"
+    optional: false
+    danger: true
+    danger_note: "要改防火墙并安装软件包，先备份 /etc/config/firewall 并告知用户风险"
+    goal: "udpxy 把组播转成 HTTP，curl 能拿到数据"
+    ask_user:
+      - "确认：允许我在路由器上装 udpxy 并添加一条放行规则吗？（会先备份防火墙）"
+    run:
+      - "备份：cp /etc/config/firewall /etc/config/firewall.bak.$(date +%s)"
+      - "WAN 物理口补辅助 IP（PPPoE 场景下物理口没有 IPv4）"
+      - "添加组播路由：ip route add 239.0.0.0/16 dev <wan_if>（按实际段替换）"
+      - "放行：fw4 input_wan 允许 udp 目的端口段（只放行必要的，不要 any）"
+      - "安装并配置 udpxy：监听 0.0.0.0:4022，源接口为 WAN 物理口"
+    verify:
+      - cmd: "curl -s -m 5 -o /tmp/t.ts -w '%{size_download}' http://{{router_ip}}:4022/udp/{{test_target}}"
+        expect: "size_download >= 500000"
+      - cmd: "head -c 1 /tmp/t.ts | xxd -p"
+        expect: "47"
+    on_fail:
+      - "0 字节但 tcpdump 有包 -> 直接查 fw4 input_wan，不要查 VLAN/驱动/混杂模式"
+      - "连接被拒 -> udpxy 没起来或监听地址不是 0.0.0.0"
+      - "有数据但首字节不是 47 -> 流不是 MPEG-TS，或 udpxy 没剥 RTP 头"
+    artifacts: ["deploy/logs/s4-curl.txt"]
+    docs: ["docs/02-relay.md"]
+    next: "s5-harden"
+
+  - id: "s5-harden"
+    phase: "转发"
+    gate: "G5"
+    optional: false
+    danger: true
+    danger_note: "要触发一次 PPPoE 重拨验证，用户会短暂断网；先问清楚有没有人在用网"
+    goal: "让转发在重启和重拨后依然有效（UCI + rc.local + hotplug 三处幂等）"
+    ask_user:
+      - "确认：可以短暂重拨一次 WAN 做验证吗？（约 10~20 秒断网）"
+    run:
+      - "把辅助 IP / 组播路由 / 防火墙规则写进 UCI 与 hotplug，全部做成幂等"
+      - "ifup wan 触发重拨"
+    verify:
+      - cmd: "ifup wan; sleep 8; curl -s -m 5 -o /dev/null -w '%{size_download}' http://{{router_ip}}:4022/udp/{{test_target}}"
+        expect: ">= 500000"
+    on_fail:
+      - "重拨后 0 字节 -> 配置只写在 rc.local，补 hotplug 与 UCI"
+      - "重拨后网页能开但点台不出画 -> 同上，属于辅助 IP 丢失"
+    artifacts: ["deploy/logs/s5-reconnect.txt"]
+    docs: ["docs/02-relay.md"]
+    next: "s6-channels"
+
+  - id: "s6-channels"
+    phase: "数据"
+    gate: "G3"
+    optional: false
+    danger: false
+    goal: "生成前端直接可用的 channels.json"
+    ask_user: []
+    run:
+      - "python3 tools/gen_channels.py {{stage_dir}}udpxy.m3u {{stage_dir}}channels_base.json"
+      - "python3 tools/match_logo.py {{stage_dir}}channels_base.json tv_names.txt {{stage_dir}}logo_map.json（没有台标名单就跳过）"
+      - "python3 tools/sort_channels.py {{stage_dir}}channels_base.json {{stage_dir}}logo_map.json {{stage_dir}}channels.json"
+    verify:
+      - cmd: "python3 -c \"import json;d=json.load(open('deploy/channels.json'));print(len(d));print(d[0]['url'])\""
+        expect: "条数 == verified 条数；url 以 /udp/ 开头"
+      - cmd: "python3 -c \"import json;d=json.load(open('deploy/channels.json'));print(len({c['name'] for c in d})==len(d))\""
+        expect: "True（无重名）"
+    on_fail:
+      - "条数变少 -> 去重规则把同名不同清晰度的台合并了，看 docs/03 第二节"
+      - "url 带 http:// 前缀 -> 会跨域，必须改成同源 /udp/ 相对路径"
+    artifacts: ["deploy/channels.json", "deploy/logo_map.json"]
+    docs: ["docs/03-channels.md"]
+    next: "s9-web-deploy"
+
+  - id: "s7-epg"
+    phase: "数据"
+    gate: "G3+"
+    optional: true
+    danger: false
+    goal: "页面底部显示「正在播什么」，并给盒子播放器一份标准 XMLTV"
+    ask_user:
+      - "你有没有能访问的 XMLTV 节目单地址？（没有就跳过这步，不影响看）"
+    run:
+      - "EPG_SRC={{epg_src}} python3 tools/epg_fetch.py"
+      - "python3 tools/match_epg.py（先确认 epg_source.xml 在位）"
+      - "输出 epg.json（网页用）与 epg.xml（播放器用）"
+    verify:
+      - cmd: "python3 -c \"import json;d=json.load(open('deploy/epg.json'));print(len(d))\""
+        expect: "> 0，且覆盖率 >= 90% 的频道能匹配到节目"
+    on_fail:
+      - "时间整体差 8 小时 -> XMLTV 的 +0800 未被解析，必须显式构造 timezone"
+      - "抓取失败 -> 保留旧文件不覆盖，并让前端显示「暂无节目单」而不是一直加载"
+    artifacts: ["deploy/epg.json", "deploy/epg.xml", "deploy/epg_map.json"]
+    docs: ["docs/04-epg.md"]
+    next: "s8-logo"
+
+  - id: "s8-logo"
+    phase: "数据"
+    gate: "G3+"
+    optional: true
+    danger: false
+    goal: "台标本地化，匹配不上时有文字兜底"
+    ask_user: []
+    run:
+      - "python3 tools/download_logos.py {{stage_dir}}logo_map.json {{stage_dir}}logo/"
+    verify:
+      - cmd: "find deploy/logo -type f -size 0 | wc -l"
+        expect: "0（没有空文件）"
+      - cmd: "抽查前 20 个常看频道台标是否正确（CCTV1 / CCTV10 / CCTV11 最容易串）"
+        expect: "抽查无误"
+    on_fail:
+      - "大面积 404 -> 台标仓库文件名规则变了，先列仓库文件名再改匹配"
+    artifacts: ["deploy/logo/"]
+    docs: ["docs/05-logo.md"]
+    next: "s9-web-deploy"
+
+  - id: "s9-web-deploy"
+    phase: "出画"
+    gate: "G4"
+    optional: false
+    danger: true
+    danger_note: "会覆盖路由器 /www/iptv/ 下的文件，先确认该目录是本次部署专用的"
+    goal: "把网页与数据放到路由器上，浏览器打开就能看"
+    ask_user: []
+    run:
+      - "配置 nginx：静态页 + /udp/ 反代到 127.0.0.1:4022（必须关闭反代缓冲）"
+      - "scp web/* 与 channels.json（+ epg.json、logo/）到 /www/iptv/"
+    verify:
+      - cmd: "curl -s -o /dev/null -w '%{http_code}' http://{{router_ip}}:8080/"
+        expect: "200"
+      - cmd: "curl -s -o /dev/null -w '%{http_code}' http://{{router_ip}}:8080/channels.json"
+        expect: "200"
+      - cmd: "curl -s -m 5 -o /dev/null -w '%{size_download}' http://{{router_ip}}:8080/udp/{{test_target}}"
+        expect: ">= 500000（反代链路通）"
+    on_fail:
+      - "网页 404 -> nginx root 指向错了，或文件没传上去"
+      - "/udp/ 0 字节但 4022 直连正常 -> 反代缓冲/超时配置问题"
+      - "页面能开、点台转圈 -> 分三层查：源、反代、mpegts.js"
+    artifacts: ["deploy/logs/s9-http.txt"]
+    docs: ["docs/06-web.md"]
+    next: "s10-tv-build"
+
+  - id: "s10-tv-build"
+    phase: "出画"
+    gate: "G4"
+    optional: true
+    danger: false
+    goal: "构建 Android TV 壳，解决 4K/H.265 与遥控器问题"
+    ask_user:
+      - "有 JDK 17 + Android SDK 吗？没有就跳过，网页端已经够用"
+    run:
+      - "cd android-tv && gradle :app:assembleRelease（工程未内置 wrapper）"
+      - "adb install -r app/build/outputs/apk/release/app-release.apk"
+    verify:
+      - cmd: "ls -l android-tv/app/build/outputs/apk/release/app-release.apk"
+        expect: "文件存在且 > 1MB"
+      - cmd: "adb shell dumpsys package {{application_id}} | head -3"
+        expect: "已安装"
+    on_fail:
+      - "4K 掉帧 -> 确认走的是原生 MediaPlayer 而不是 WebView 软解"
+      - "遥控器无效 -> 按键没在 dispatchKeyEvent 里接管"
+    artifacts: ["android-tv/app/build/outputs/apk/release/app-release.apk"]
+    docs: ["docs/07-tv.md"]
+    next: "s11-mobile"
+
+  - id: "s11-mobile"
+    phase: "出画"
+    gate: "G4"
+    optional: true
+    danger: false
+    goal: "手机「添加到主屏幕」后全屏可用（PWA，零成本）"
+    ask_user:
+      - "手机上打开网址，点「添加到主屏幕」，再点图标看是否无地址栏全屏"
+    run:
+      - "确认 manifest.json、三个尺寸图标、theme-color、viewport-fit=cover 都在"
+    verify:
+      - cmd: "curl -s http://{{router_ip}}:8080/manifest.json | python3 -m json.tool"
+        expect: "JSON 合法，含 name / icons / display"
+    on_fail:
+      - "iOS 有白条 -> 缺 apple-mobile-web-app-status-bar-style"
+      - "竖屏画面被裁 -> 缺 safe-area 适配"
+    artifacts: []
+    docs: ["docs/08-mobile.md"]
+    next: "s12-regression"
+
+  - id: "s12-regression"
+    phase: "验收"
+    gate: "G4"
+    optional: true
+    danger: false
+    goal: "用 CDP 脚本确认八个关键场景没被改坏"
+    ask_user: []
+    run:
+      - "以 --remote-debugging-port 启动 Chrome 打开页面"
+      - "node tests/app_test.js（依次跑 epg / portrait / touch / remote / zap / stats / mseerror）"
+    verify:
+      - cmd: "node tests/remote_test.js"
+        expect: "全部断言通过，退出码 0"
+    on_fail:
+      - "连不上调试口 -> PORT 常量与 Chrome 启动参数不一致"
+      - "断言失败 -> 先截图看状态，不要改断言迁就现状"
+    artifacts: ["deploy/logs/s12-regression.txt"]
+    docs: ["docs/09-testing.md"]
+    next: "s13-ops"
+
+  - id: "s13-ops"
+    phase: "运维"
+    gate: "G5"
+    optional: true
+    danger: true
+    danger_note: "会写 cron；写之前先 crontab -l 备份，避免覆盖用户已有任务"
+    goal: "让它能安静跑一年：定时刷新、看门狗、备份、巡检"
+    ask_user: []
+    run:
+      - "crontab -l > /tmp/cron.bak 后追加：每天刷节目单、每 30 分钟看门狗、每周重启一次"
+      - "备份 /etc/config/* 到 /root/backup/"
+    verify:
+      - cmd: "crontab -l | grep -c iptv"
+        expect: ">= 3"
+      - cmd: "curl -s -o /dev/null -w '%{size_download}' --max-time 3 http://127.0.0.1:4022/udp/{{test_target}}"
+        expect: ">= 500000"
+    on_fail:
+      - "cron 不跑 -> 检查 /etc/init.d/cron 是否启动，闪存故障时 cron 会静默停摆"
+      - "epg.json 超过 3 小时没更新 -> 看门狗应触发重跑，检查其日志"
+    artifacts: ["deploy/REPORT.md"]
+    docs: ["docs/10-ops.md"]
+    next: "done"

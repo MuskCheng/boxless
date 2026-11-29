@@ -1,0 +1,54 @@
+# ---- 敏感 / 本地数据（绝对不要提交）----
+# 真实频道列表（含组播地址）、台标、节目单数据
+web/channels.json
+web/logo/
+web/epg.json
+web/epg.xml
+web/epg_map.json
+web/tv_names.txt
+web/logo_map.json
+tools/channels*.json
+tools/epg*.json
+tools/epg*.xml
+*.m3u
+*.m3u8
+!web/channels.example.json
+
+# 密钥、证书、抓包结果
+*.pem
+*.key
+id_rsa*
+*_ed25519*
+*.pcap
+*.pcapng
+candidates*.json
+verified*.json
+sweep*.json
+# Agent 的部署产物（session/channels/epg/logo/日志，含真实内网地址，只留本地）
+deploy/
+
+# ---- Android 构建 ----
+android-tv/sdk/
+android-tv/tools/
+android-tv/.gradle/
+android-tv/build/
+android-tv/app/build/
+android-tv/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# ---- 测试与截图 ----
+tests/*.png
+tests/shot_*.png
+*.log
+
+# ---- 浏览器 profile / 临时 ----
+.chrome-*/
+.chrome-np*/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+node_modules/
