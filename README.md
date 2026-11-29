@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" alt="Boxless · 丢掉你的IPTV" width="120">
+</p>
+
 # Boxless · 丢掉你的IPTV
 
 **把家里的 IPTV 从一台机顶盒，变成全家每块屏都能看。**
