@@ -46,17 +46,16 @@ AI 会自己 clone，并**一次性**问你四件事：
 
 真实播放截图，三端共用同一套前端：
 
-**网页端** — 频道列表、实时画面、底部节目信息：
-
-![网页端播放效果](docs/screenshots/web-playing.png)
-
-**电视端** — 遥控器选台与播放：
-
-![电视端播放效果](docs/screenshots/tv-playing.png)
-
-**手机 PWA** — 添加到主屏幕后全屏播放：
-
-![手机端播放效果](docs/screenshots/mobile-playing.png)
+<table>
+  <tr>
+    <td align="center"><b>网页端</b> — 频道列表 + 实时画面<br><img src="docs/screenshots/web-playing.png" width="360"></td>
+    <td align="center"><b>电视端</b> — 遥控器选台<br><img src="docs/screenshots/tv-playing.png" width="360"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>手机 PWA</b> — 竖屏全屏<br><img src="docs/screenshots/mobile-playing.png" height="202"></td>
+    <td align="center"><b>全屏播放</b> — 直播画面<br><img src="docs/screenshots/fullscreen-playing.png" width="360"></td>
+  </tr>
+</table>
 
 ---
 
