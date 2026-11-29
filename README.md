@@ -12,6 +12,22 @@
 > （156 个频道，含 10 个 4K，三端同时在线）。其它运营商、其它地市没有测过；
 > 换地区需要替换的差异点见 [docs/01](docs/01-discover.md)。
 
+## 运行效果
+
+真实播放截图，三端共用同一套前端：
+
+**网页端** — 频道列表、实时画面、底部节目信息：
+
+![网页端播放效果](docs/screenshots/web-playing.png)
+
+**电视端** — 遥控器选台与播放：
+
+![电视端播放效果](docs/screenshots/tv-playing.png)
+
+**手机 PWA** — 添加到主屏幕后全屏播放：
+
+![手机端播放效果](docs/screenshots/mobile-playing.png)
+
 ---
 
 ## 用户：发一个地址就够了
