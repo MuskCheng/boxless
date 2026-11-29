@@ -1,6 +1,8 @@
 # Boxless 步骤图 —— 给 AI Agent 机器可读的执行顺序
 #
 # 用法：
+#   0. 用户只给仓库地址时：Agent 自己 clone（或 pull），见 bootstrap 段；
+#      一次性问四个事实，先做 s0-topology，不要让用户 clone / 复制提示词；
 #   1. Agent 先读 AGENTS.md（角色、红线、门禁、失败分支），再读本文件；
 #   2. 按 id 顺序执行，不要并行两个阶段；
 #   3. 每步必须过 verify 才进下一步；verify != pass 时跳 on_fail；
@@ -23,6 +25,24 @@ docs_root: "docs"
 artifacts_root: "deploy/"
 exit_when: "G5 通过，且用户能自己打开网址换台"
 
+# 用户只发来仓库地址时的自举动作（在任何 step 之前执行）
+bootstrap:
+  trigger: "用户只提供仓库地址，或说「按这个仓库部署 IPTV」"
+  repo: "https://github.com/MuskCheng/boxless.git"
+  clone: "git clone https://github.com/MuskCheng/boxless.git boxless"
+  update: "git pull --ff-only"
+  read_first: ["README.md", "AGENTS.md", "agent/kickoff.md", "agent/steps.yaml"]
+  ask_once:
+    - "机顶盒现在能正常看吗？"
+    - "路由器型号 / 地址 / 能否 SSH？"
+    - "有没有候选频道清单（m3u / txt，路径）？"
+    - "光猫有几个 LAN 口、有没有独立 ITV 口、机顶盒和路由器各插哪个口？"
+  first_step: "s0-topology"
+  do_not:
+    - "让用户自己 clone 仓库或复制提示词"
+    - "问账号密码 / 替用户找源 / 扫公网 / 动 IPv6 / 为试试看重启"
+  if_no_shell: "如实说明限制，按 README 启动协议逐条给命令，一次一条"
+
 steps:
 
   - id: "s0-preflight"
@@ -35,7 +55,7 @@ steps:
       - "机顶盒现在能正常看直播吗？"
       - "路由器是 OpenWrt 系吗？能 SSH 进去吗？地址是多少？"
       - "你手上有没有一份候选频道清单（m3u / txt）？"
-      - "光猫上有几个 LAN 口？有没有一个标注 ITV / IPTV 的独立口？机顶盒插哪个口？路由器接哪个口？"
+      - "光猫上有几个 LAN 口？有没有一个标注 ITV / IPTV 的独立口？机顶盒插哪个口？路由器接哪个口？是不是单线复用？"
     run:
       - "ssh -o BatchMode=yes -o ConnectTimeout=5 root@{{router_ip}} 'cat /etc/openwrt_release'"
       - "写入 deploy/session.json：router_ip / 网卡名 / 候选清单路径 / 芯片架构 / topology 占位对象"
@@ -60,8 +80,7 @@ steps:
     danger: false
     goal: "先画出光猫 / 机顶盒 / 路由器的连接关系，判定拓扑分支 A / B / C，才允许开始实测"
     ask_user:
-      - "光猫上有几个 LAN 口？有没有一个标注 ITV / IPTV 的独立口？"
-      - "机顶盒的网线插在哪个口？路由器接在哪个口？是不是单线复用？"
+      - "不要重复问。复用 s0-preflight 第 4 问的答案；只有口位仍不清楚时才追问一次，并给带编号的口位图让他指"
     run:
       - "写入 deploy/session.json 的 topology：lan_count / itv_port / settop_port / router_port / branch / single_wire"
       - "分支 A（有专用 ITV 口）-> 后续准备 VLAN 子接口；分支 B（任意口泛洪）-> 单线复用，WAN 口既拨号又收组播；分支 C（完全不泛洪）-> 停止并说明需要镜像口/VLAN 剥离"

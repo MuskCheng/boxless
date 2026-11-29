@@ -4,8 +4,23 @@
 > 人读 [README](README.md)；当时的取舍与踩坑过程在 [WORKFLOW](WORKFLOW.md)；
 > 每一步的操作细节在 [docs/](docs/)。
 > 机器可读的步骤图：[agent/steps.yaml](agent/steps.yaml)。
-> 用户只需复制的启动提示词：[agent/kickoff.md](agent/kickoff.md)。
+> AI 自举清单：[agent/kickoff.md](agent/kickoff.md)（**给 AI 自己执行，用户不用复制它**）。
 > **卡住时先读 [docs/12-no-rabbit-holes.md](docs/12-no-rabbit-holes.md)**——36 条来自实战的反模式，专治重复劳动和自我否定。
+
+---
+
+## 0. 自举：用户只给了仓库地址
+
+这是正常启动方式，**不是信息缺失**。用户不需要克隆仓库，也不需要复制任何提示词。
+
+1. 判断当前目录是不是本仓库（同时有 `AGENTS.md` 和 `agent/steps.yaml`）。
+2. 不是 → `git clone https://github.com/MuskCheng/boxless.git boxless` 并进入目录；
+   是 → `git pull --ff-only`，避免用到旧版本。
+3. 完整读 `README.md`、本文件、`agent/steps.yaml`、`agent/kickoff.md`，不要只读摘要。
+4. 然后按第 2 节**一次性**问四个事实，接着按第 6 节顺序做 `s0-topology` → `s0` → `s1`。
+
+若当前 Agent 只能联网读文本、不能执行命令：如实说明限制，按 README 的「启动协议」
+把命令逐条给用户，一次一条；不要假装已经 clone，也不要让他去复制一大段提示词。
 
 ---
 
