@@ -6,7 +6,7 @@ Agent 会自己读契约、按步骤图干活；它该问你的时候才会问�
 ---
 
 ```text
-帮我在这台机器上部署 Boxless（家庭 IPTV 多端直播），仓库：<仓库地址>
+帮我在这台机器上部署 Boxless（丢掉你的IPTV），仓库：<仓库地址>
 
 第一步：把仓库 clone 到本地，完整读 AGENTS.md 和 agent/steps.yaml，再开始动手。
 严格遵守 AGENTS.md 里的四条红线：

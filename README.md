@@ -1,8 +1,8 @@
-# Boxless · 无盒
+# Boxless · 丢掉你的IPTV
 
 **把家里的 IPTV 从一台机顶盒，变成全家每块屏都能看。**
 
-Boxless（`boxless` = 没有盒子）是一套「工作流 + 可复用代码」：
+Boxless（中文名「丢掉你的IPTV」）是一套「工作流 + 可复用代码」：
 路由器上把运营商的组播流转成 HTTP 单播，再配一套前端，让手机、电视、电脑都能看直播，
 不必再迁就机顶盒和它的遥控器。
 
@@ -19,7 +19,7 @@ Boxless（`boxless` = 没有盒子）是一套「工作流 + 可复用代码」�
 完整版（含填空说明、不能 SSH / 只想先本机验证等变体）在 **[agent/kickoff.md](agent/kickoff.md)**。
 
 ```text
-帮我部署 Boxless（家庭 IPTV 多端直播），仓库：<仓库地址>
+帮我部署 Boxless（丢掉你的IPTV），仓库：<仓库地址>
 先 clone 并完整读 AGENTS.md 与 agent/steps.yaml，再开始动手。
 四条红线：不动 IPv6；不为试试看重启路由器；不改 PPPoE/LAN/刷固件；不替我找源，只验证我给的清单。
 一次只让我做一件事，需要我操作时给可直接复制的一整行命令。
