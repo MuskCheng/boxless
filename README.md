@@ -1,8 +1,19 @@
-<h1><img src="logo.png" alt="Boxless logo" width="46" height="46" align="absmiddle">&nbsp;Boxless · 丢掉你的IPTV</h1>
+<p align="center">
+  <img src="logo-round.png" alt="Boxless" width="72" height="72">
+</p>
 
-**把家里的 IPTV 从一台机顶盒，变成全家每块屏都能看。**
+<p align="center"><b>Boxless · 丢掉你的IPTV</b></p>
 
-## 谁适合用
+<p align="center">
+  <img src="docs/badges/license.png" alt="license: GPL-3.0">
+  <img src="docs/badges/platform.png" alt="platform: Web / TV / Mobile">
+  <img src="docs/badges/status.png" alt="status: tested">
+  <img src="docs/badges/agent.png" alt="AI Agent-ready">
+</p>
+
+<p align="center">把家里的 IPTV 从一台机顶盒，变成全家每块屏都能看。</p>
+
+## 🚀 谁适合用
 
 - 家里**已经开通运营商 IPTV 业务**，机顶盒能正常看直播；本仓库只复用你自己的业务，不破解、不绕过鉴权。
 - 你想**丢掉机顶盒**，在手机 / 电视 / 电脑上看同一批频道。
@@ -12,7 +23,7 @@
 > （156 个频道，含 10 个 4K，三端同时在线）。其它运营商、其它地市没有测过；
 > 换地区需要替换的差异点见 [docs/01](docs/01-discover.md)。
 
-## 用户：发一个地址就够了
+## 📮 用户：发一个地址就够了
 
 ```text
 https://github.com/MuskCheng/boxless
@@ -29,7 +40,7 @@ AI 会自己 clone，并**一次性**问你四件事：
 
 之后只在必须你动手（插网线、确认危险动作）时找你。收尾你打开网址点两个台，确认能换台。
 
-## AI：读到 README 就开工
+## 🤖 AI：读到 README 就开工
 
 1. 不是本仓库就执行 `git clone https://github.com/MuskCheng/boxless.git boxless`（已存在则 `git pull --ff-only`）；
    只有联网读文本能力时先读 `https://raw.githubusercontent.com/MuskCheng/boxless/main/README.md`，
@@ -42,7 +53,7 @@ AI 会自己 clone，并**一次性**问你四件事：
 7. 红线：不动 IPv6；不为「试试看」重启；不改 PPPoE / LAN / 刷固件；改防火墙先备份并给回退命令；不扫公网、不找源、不问密码；真实地址只写 `deploy/`，不入库。
 8. 卡住（同一命令跑 3 次、开始怀疑硬件、想动 IPv6 或重启）→ 立刻停手读 [docs/12-no-rabbit-holes.md](docs/12-no-rabbit-holes.md) 第 0 节，换方向再继续。
 
-## 运行效果
+## 📷 运行效果
 
 真实播放截图，三端共用同一套前端：
 
@@ -59,7 +70,7 @@ AI 会自己 clone，并**一次性**问你四件事：
 
 ---
 
-## 仓库里有什么
+## 📦 仓库里有什么
 
 ```text
 AGENTS.md          AI 契约：角色 / 红线 / 门禁 / 失败分支 / 汇报格式
@@ -74,7 +85,7 @@ web/ android-tv/ router/ tools/ tests/   可复用源码与脚本
 
 ---
 
-## 许可
+## ⚖️ 许可
 
 **代码采用 [GPL-3.0](LICENSE)**，文档（`*.md`）采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh)。
 
@@ -88,7 +99,7 @@ GPL-3.0 要求衍生作品同样开源，能挡住纯套壳转卖；同时它和
 
 ---
 
-## 免责
+## ⚠️ 免责
 
 - 本项目**不包含任何频道源、台标、节目单数据**。仓库里的地址全部是示例。
 - 组播地址属于运营商的网络资源，各地获取方式不同，本项目不提供、不讨论获取方法。
@@ -96,7 +107,7 @@ GPL-3.0 要求衍生作品同样开源，能挡住纯套壳转卖；同时它和
 - 台标版权归各电视台所有，`tools/download_logos.py` 只是下载工具，是否使用请自行判断授权。
 - 修改路由器防火墙/服务配置有风险，请先备份，出问题后果自负。
 
-## 致谢
+## 🙏 致谢
 
 - [udpxy](https://github.com/pcherenkov/udpxy) / [msd_lite](https://github.com/rozhuk-im/msd_lite) / igmpproxy
 - [mpegts.js](https://github.com/xqq/mpegts.js) —— 浏览器里播 MPEG-TS 的关键
