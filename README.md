@@ -114,3 +114,13 @@ GPL-3.0 要求衍生作品同样开源，能挡住纯套壳转卖；同时它和
 - [OpenWrt](https://openwrt.org/) / ImmortalWrt 社区
 - [nginx](https://nginx.org/)
 - [tvlogo](https://github.com/zcyxa/tvlogo) —— 台标资源
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=muskcheng%2Fboxless&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=muskcheng/boxless&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=muskcheng/boxless&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=muskcheng/boxless&type=date&legend=top-left" />
+ </picture>
+</a>
